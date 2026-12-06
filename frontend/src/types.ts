@@ -1,5 +1,5 @@
 export type AppView = 'landing' | 'auth' | 'app';
-export type WorkspaceTab = 'forecast' | 'watchlist' | 'history' | 'account';
+export type WorkspaceTab = 'forecast' | 'watchlist' | 'history' | 'account' | 'settings';
 export type AuthMode = 'signin' | 'signup';
 
 export interface TierLimit {

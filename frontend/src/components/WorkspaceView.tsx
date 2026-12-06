@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  ArrowRight,
+  Check,
   Bookmark,
   Clock,
   Lock,
@@ -9,6 +11,7 @@ import {
   Plus,
   RefreshCw,
   Send,
+  Settings as SettingsIcon,
   Shield,
   Sparkles,
   Trash2,
@@ -29,6 +32,9 @@ import type {
 } from '../types';
 import { ConeChart } from './ConeChart';
 import { Markdown } from './Markdown';
+import { BrandMark, EmptyArt, ThemeToggle } from './ui';
+import { CountUp } from '../motion';
+import type { ThemePref } from '../theme';
 
 interface WorkspaceViewProps {
   bootstrap: BootstrapResponse;
@@ -47,6 +53,9 @@ interface WorkspaceViewProps {
   onProfileUpdate: (p: UserProfile) => void;
   onClearRecovery: () => void;
   onSignedOut: () => void;
+  themePref: ThemePref;
+  theme: 'dark' | 'light';
+  onTheme: (next: ThemePref, origin?: { x: number; y: number }) => void;
 }
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -79,6 +88,9 @@ export function WorkspaceView({
   onProfileUpdate,
   onClearRecovery,
   onSignedOut,
+  themePref,
+  theme,
+  onTheme,
 }: WorkspaceViewProps) {
   const [quotes, setQuotes] = useState<QuoteItem[]>([]);
   const [symbol, setSymbol] = useState('AAPL');
@@ -97,6 +109,9 @@ export function WorkspaceView({
   const [watchlistMsg, setWatchlistMsg] = useState('');
   const [wlSymbol, setWlSymbol] = useState('');
   const [wlErr, setWlErr] = useState('');
+  const [wlToast, setWlToast] = useState('');
+  const [watchlistLoaded, setWatchlistLoaded] = useState(false);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
 
   const [historyItems, setHistoryItems] = useState<ForecastHistoryItem[]>([]);
   const [historyMsg, setHistoryMsg] = useState('');
@@ -114,6 +129,12 @@ export function WorkspaceView({
   const [adminTiers, setAdminTiers] = useState<Record<string, string>>({});
 
   const symbolInputRef = useRef<HTMLInputElement | null>(null);
+  const chatBodyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = chatBodyRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, [chatMessages, chatBusy]);
   const marketStatus = useMemo(() => getMarketStatusLabel(), []);
 
   const maxHorizon = useMemo(() => {
@@ -189,6 +210,7 @@ export function WorkspaceView({
       return;
     }
     setWatchlist(j?.items || []);
+    setWatchlistLoaded(true);
   }, [accessToken, onUnauthorized]);
 
   const loadHistory = useCallback(async () => {
@@ -208,6 +230,7 @@ export function WorkspaceView({
       return;
     }
     setHistoryItems(j?.items || []);
+    setHistoryLoaded(true);
   }, [accessToken, onUnauthorized]);
 
   useEffect(() => {
@@ -294,17 +317,29 @@ export function WorkspaceView({
       setWlErr('Sign in first to save symbols.');
       return;
     }
+    const err = await postWatchlist(sym);
+    if (err) {
+      setWlErr(err);
+      return;
+    }
+    setWlSymbol('');
+    void loadWatchlist();
+  }
+
+  async function postWatchlist(sym: string): Promise<string | null> {
     const r = await apiFetch('/api/watchlist', accessToken, onUnauthorized, {
       method: 'POST',
       body: JSON.stringify({ symbol: sym }),
     });
     const j = await r.json().catch(() => null);
-    if (!r.ok) {
-      setWlErr(formatApiError(j, r.status));
-      return;
-    }
+    return r.ok ? null : formatApiError(j, r.status);
+  }
+
+  async function addSymbolToWatchlist(sym: string) {
+    const err = await postWatchlist(sym);
     setWlSymbol('');
-    void loadWatchlist();
+    setWlToast(err || `${sym} saved to your watchlist.`);
+    setTimeout(() => setWlToast(''), 2600);
   }
 
   async function handleRemoveWatchlist(sym: string) {
@@ -416,12 +451,14 @@ export function WorkspaceView({
     { id: 'watchlist', label: 'Watchlist', icon: Bookmark, locked: !accessToken },
     { id: 'history', label: 'History', icon: Clock, locked: !accessToken },
     { id: 'account', label: 'Account', icon: User, locked: !accessToken },
+    { id: 'settings', label: 'Settings', icon: SettingsIcon, locked: false },
   ];
-  const pageTitle = NAV.find((n) => n.id === activeTab)?.label ?? 'Forecast';
+  const navIndex = NAV.findIndex((n) => n.id === activeTab);
+  const pageTitle = NAV[navIndex]?.label ?? 'Forecast';
 
-  const lockedState = (icon: React.ReactNode, title: string, body: string) => (
-    <div className="card empty">
-      <div className="empty-icon">{icon}</div>
+  const lockedState = (title: string, body: string) => (
+    <div className="card empty page">
+      <EmptyArt />
       <h3>{title}</h3>
       <p>{body}</p>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
@@ -436,27 +473,31 @@ export function WorkspaceView({
     'Is NVDA more volatile than SPY right now?',
     'Explain what a 95% range means.',
   ];
+  const fillPct = maxHorizon > 1 ? ((horizon - 1) / (maxHorizon - 1)) * 100 : 100;
+  const cssVars = (v: Record<string, string | number>) => v as React.CSSProperties;
 
   return (
     <section className={`view ws${assistantOpen ? ' with-assistant' : ''}`}>
       <aside className="sidebar">
         <button type="button" className="brand" onClick={onOpenLanding} title="Back to home">
-          <span className="brand-mark"><Activity size={16} /></span>
+          <BrandMark />
           <span>MarketPulse</span>
         </button>
-        <div className="nav-section">Workspace</div>
-        {NAV.map(({ id, label, icon: Icon, locked }) => (
-          <button
-            key={id}
-            type="button"
-            className={`nav-item${activeTab === id ? ' active' : ''}`}
-            onClick={() => (id === 'account' && locked ? onOpenAuth('signin') : onTabChange(id))}
-          >
-            <Icon size={16} />
-            {label}
-            {locked && <Lock size={12} className="lock" />}
-          </button>
-        ))}
+        <div className="nav-group">
+          <span className="nav-pill" style={{ transform: `translateY(${navIndex * 38}px)`, opacity: navIndex >= 0 ? 1 : 0 }} />
+          {NAV.map(({ id, label, icon: Icon, locked }) => (
+            <button
+              key={id}
+              type="button"
+              className={`nav-item${activeTab === id ? ' active' : ''}`}
+              onClick={() => (id === 'account' && locked ? onOpenAuth('signin') : onTabChange(id))}
+            >
+              <Icon size={16} />
+              {label}
+              {locked && <Lock size={12} className="lock" />}
+            </button>
+          ))}
+        </div>
         <div className="nav-section">Tools</div>
         <button type="button" className={`nav-item${assistantOpen ? ' active' : ''}`} onClick={() => setAssistantOpen((o) => !o)}>
           <Sparkles size={16} />
@@ -474,7 +515,8 @@ export function WorkspaceView({
             </button>
           ) : (
             <div className="guest-card">
-              <p>You’re browsing as a guest. Sign up to save watchlists and forecast up to 14 days ahead.</p>
+              <strong>Browsing as a guest</strong>
+              <p>Sign up free to save watchlists and forecast up to 14 days ahead.</p>
               <button type="button" className="btn btn-primary btn-sm btn-full" onClick={() => onOpenAuth('signup')}>Create free account</button>
               <button type="button" className="btn btn-ghost btn-sm btn-full" style={{ marginTop: 4 }} onClick={() => onOpenAuth('signin')}>Sign in</button>
             </div>
@@ -484,24 +526,28 @@ export function WorkspaceView({
 
       <div className="ws-main">
         <header className="topbar">
-          <h1>{pageTitle}</h1>
+          <h1 key={pageTitle}>{pageTitle}</h1>
           <div className="topbar-right">
-            <span className="badge"><span className="dot" style={{ color: marketStatus === 'US Regular Session' ? 'var(--green)' : 'var(--ink-3)' }} />{marketStatus}</span>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAssistantOpen((o) => !o)}>
+            <span className="badge">
+              <span className={`dot${marketStatus === 'US Regular Session' ? ' live' : ''}`} style={{ color: marketStatus === 'US Regular Session' ? 'var(--green)' : 'var(--ink-3)' }} />
+              {marketStatus}
+            </span>
+            <ThemeToggle resolved={theme} onChange={onTheme} />
+            <button type="button" className={`btn btn-sm ${assistantOpen ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setAssistantOpen((o) => !o)}>
               <Sparkles size={14} /> Ask AI
             </button>
           </div>
         </header>
 
-        <div className="ws-content" key={activeTab}>
+        <div className="ws-content">
           {activeTab === 'forecast' && (
-            <>
+            <div className="page" key="forecast">
               {quotes.length > 0 && (
-                <div className="tape">
-                  {quotes.map((q) => {
+                <div className="tape stagger">
+                  {quotes.map((q, i) => {
                     const up = q.change >= 0;
                     return (
-                      <button type="button" className="tape-item" key={q.symbol} onClick={() => void runForecast(q.symbol)} title={`Forecast ${q.symbol}`}>
+                      <button type="button" className="tape-item" key={q.symbol} style={cssVars({ '--i': i })} onClick={() => void runForecast(q.symbol)} title={`Forecast ${q.symbol}`}>
                         <strong>{q.symbol}</strong>
                         <span className="num">{q.price.toFixed(2)}</span>
                         <span className={`num ${up ? 'up' : 'dn'}`}>{up ? '+' : ''}{q.change_pct.toFixed(2)}%</span>
@@ -541,71 +587,78 @@ export function WorkspaceView({
                 <div className="query-field horizon">
                   <div className="horizon-head">
                     <label className="label" htmlFor="horizonRange">Horizon</label>
-                    <span><strong>{horizon} trading days</strong> <span className="subtle">/ max {maxHorizon}</span></span>
+                    <span><strong className="mono">{horizon}d</strong> <span className="subtle">of {maxHorizon}</span></span>
                   </div>
-                  <input id="horizonRange" type="range" min={1} max={maxHorizon} value={horizon} onChange={(e) => setHorizon(parseInt(e.target.value, 10))} />
+                  <input id="horizonRange" type="range" min={1} max={maxHorizon} value={horizon} style={cssVars({ '--fill': `${fillPct}%` })} onChange={(e) => setHorizon(parseInt(e.target.value, 10))} />
                 </div>
-                <button type="button" className="btn btn-primary" disabled={forecastState === 'loading'} onClick={() => void runForecast()}>
-                  <Play size={14} />
-                  {forecastState === 'loading' ? 'Running…' : 'Run forecast'}
+                <button type="button" className={`btn btn-primary${forecastState === 'loading' ? ' btn-loading' : ''}`} disabled={forecastState === 'loading'} onClick={() => void runForecast()}>
+                  {forecastState !== 'loading' && <Play size={14} />}
+                  {forecastState === 'loading' ? 'Running' : 'Run forecast'}
                 </button>
               </div>
 
-              {forecastError && <div className="notice">{forecastError}</div>}
+              {forecastError && <div className="notice" key={forecastError}>{forecastError}</div>}
 
               {forecastState === 'empty' && (
-                <div className="card empty">
-                  <div className="empty-icon"><Activity size={22} /></div>
-                  <h3>Run your first forecast</h3>
-                  <p>Enter a ticker above, or pick a popular one, to see its calibrated price range over the coming days.</p>
+                <div className="card empty page">
+                  <EmptyArt />
+                  <h3>Pick a ticker to see its range</h3>
+                  <p>Type any US stock or ETF above, or tap a popular one. You’ll get the 80% and 95% range for every day out to your horizon.</p>
                   <button type="button" className="btn btn-primary" onClick={() => void runForecast(symbol || 'AAPL')}>
-                    Forecast {symbol || 'AAPL'}
+                    Forecast {symbol || 'AAPL'} <ArrowRight size={14} className="arrow" />
                   </button>
                 </div>
               )}
 
               {forecastState === 'loading' && (
-                <div className="card empty">
-                  <div className="spinner" />
-                  <h3>Forecasting {loadingSymbol}…</h3>
-                  <p>Fetching 10 years of daily prices and fitting the volatility model.</p>
+                <div className="stack page" aria-busy="true" aria-label={`Forecasting ${loadingSymbol}`}>
+                  <div className="result-head">
+                    <div><div className="skeleton" style={{ width: 120, height: 38 }} /><div className="skeleton" style={{ width: 200, height: 12, marginTop: 10 }} /></div>
+                    <div className="skeleton" style={{ width: 150, height: 34 }} />
+                  </div>
+                  <div className="kpi-grid">{[0, 1, 2].map((i) => <div key={i} className="card kpi"><div className="skeleton" style={{ width: '50%', height: 12 }} /><div className="skeleton" style={{ width: '80%', height: 22, marginTop: 12 }} /></div>)}</div>
+                  <div className="card"><div className="skeleton" style={{ height: 260 }} /></div>
+                  <p className="subtle" style={{ textAlign: 'center' }}>Fitting the volatility model for <strong className="mono">{loadingSymbol}</strong>…</p>
                 </div>
               )}
 
               {forecastState === 'results' && prediction && (
-                <div className="stack">
-                  <div className="result-head">
+                <div className="stack stagger" key={`${prediction.symbol}-${prediction.predicted_dates.length}-${prediction.last_close}`}>
+                  <div className="result-head" style={cssVars({ '--i': 0 })}>
                     <div>
                       <div className="sym">{prediction.symbol}</div>
-                      <div className="label">{prediction.data_source} · {prediction.model}</div>
+                      <div className="label" style={{ marginTop: 8 }}>{prediction.data_source} · {prediction.model}</div>
                     </div>
                     <div style={{ textAlign: 'right' }}>
                       <div className="label">Last close</div>
-                      <div className="price">${prediction.last_close.toFixed(2)}</div>
+                      <div className="price"><CountUp to={prediction.last_close} decimals={2} prefix="$" duration={900} /></div>
                     </div>
                   </div>
 
-                  <div className="kpi-grid" style={{ marginBottom: 0 }}>
+                  <div className="kpi-grid" style={cssVars({ '--i': 1 })}>
                     <div className="card kpi">
                       <div className="label">Typical daily move</div>
-                      <div className="kpi-val" style={{ color: 'var(--accent)' }}>±{prediction.daily_vol_pct.toFixed(2)}%</div>
+                      <div className="kpi-val accent">±<CountUp to={prediction.daily_vol_pct} decimals={2} suffix="%" duration={1000} /></div>
+                      <div className="kpi-bar"><span style={{ left: `${50 - Math.min(48, prediction.daily_vol_pct * 8)}%`, right: `${50 - Math.min(48, prediction.daily_vol_pct * 8)}%` }} /></div>
                     </div>
                     <div className="card kpi">
                       <div className="label">80% range on day {lastIdx + 1}</div>
                       <div className="kpi-val">{fmtMoney(prediction.predicted_price_low[lastIdx])} – {fmtMoney(prediction.predicted_price_high[lastIdx])}</div>
+                      <div className="kpi-bar"><span style={{ left: '22%', right: '22%' }} /></div>
                     </div>
                     <div className="card kpi">
                       <div className="label">95% range on day {lastIdx + 1}</div>
                       <div className="kpi-val">{fmtMoney(prediction.predicted_price_low_95[lastIdx])} – {fmtMoney(prediction.predicted_price_high_95[lastIdx])}</div>
+                      <div className="kpi-bar"><span style={{ left: '8%', right: '8%' }} /></div>
                     </div>
                   </div>
 
-                  <div className="card">
+                  <div className="card" style={cssVars({ '--i': 2 })}>
                     <div className="card-head">
                       <h3>Price cone</h3>
                       <div className="legend">
-                        <span><i className="swatch" style={{ background: '#a5b4fc' }} />80% range</span>
-                        <span><i className="swatch" style={{ background: '#e0e7ff' }} />95% range</span>
+                        <span><i className="swatch" style={{ background: 'var(--cone-80)' }} />80% range</span>
+                        <span><i className="swatch" style={{ background: 'var(--cone-95)', boxShadow: 'inset 0 0 0 1px var(--border-strong)' }} />95% range</span>
                       </div>
                     </div>
                     <ConeChart
@@ -619,10 +672,16 @@ export function WorkspaceView({
                     />
                   </div>
 
-                  <div className="card card-flush">
-                    <div className="card-head" style={{ padding: '16px 20px 0' }}>
-                      <h3>Day-by-day ranges</h3>
+                  <div className="card card-flush" style={cssVars({ '--i': 3 })}>
+                    <div className="card-head" style={{ padding: '18px 20px 2px' }}>
+                      <h3>Day by day</h3>
+                      {accessToken && (
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setWlSymbol(prediction.symbol); void addSymbolToWatchlist(prediction.symbol); }}>
+                          <Bookmark size={14} /> Save to watchlist
+                        </button>
+                      )}
                     </div>
+                    {wlToast && <div className="notice notice-success" style={{ margin: '8px 20px 0' }} key={wlToast}>{wlToast}</div>}
                     <div style={{ overflowX: 'auto' }}>
                       <table className="data-tbl">
                         <thead>
@@ -632,10 +691,10 @@ export function WorkspaceView({
                           {prediction.predicted_dates.map((dt, i) => {
                             const d = new Date(`${dt}T12:00:00`);
                             return (
-                              <tr key={dt}>
+                              <tr key={dt} style={cssVars({ '--i': i + 6 })}>
                                 <td className="subtle">{i + 1}</td>
                                 <td>{DAYS[d.getDay()]}, {d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
-                                <td className="num" style={{ color: 'var(--accent)' }}>±{Number(prediction.expected_move_pct[i]).toFixed(2)}%</td>
+                                <td className="num accent">±{Number(prediction.expected_move_pct[i]).toFixed(2)}%</td>
                                 <td className="num">{fmtMoney(prediction.predicted_price_low[i])}</td>
                                 <td className="num">{fmtMoney(prediction.predicted_price_high[i])}</td>
                                 <td className="num muted">{fmtMoney(prediction.predicted_price_low_95[i])}</td>
@@ -649,42 +708,44 @@ export function WorkspaceView({
                   </div>
                 </div>
               )}
-            </>
+            </div>
           )}
 
           {activeTab === 'watchlist' && (
-            !accessToken ? lockedState(<Bookmark size={22} />, 'Save tickers to a watchlist', 'Create a free account to keep a list of stocks and forecast any of them in one click.') : (
-              <>
+            !accessToken ? lockedState('Keep the tickers you care about close', 'Create a free account to save a watchlist and forecast any of it in one click.') : (
+              <div className="page" key="watchlist">
                 <div className="page-head">
-                  <p>Your saved tickers. Click Forecast to jump straight to a range.</p>
+                  <p>Your saved tickers. Forecast any of them in one click.</p>
                   <form className="inline-form" onSubmit={(e) => { e.preventDefault(); void handleAddWatchlist(); }}>
-                    <input className="input input-mono" style={{ width: 130 }} type="text" maxLength={10} placeholder="NVDA"
-                      value={wlSymbol} onChange={(e) => setWlSymbol(e.target.value.toUpperCase())} />
+                    <input className={`input input-mono${wlErr ? ' shake' : ''}`} key={wlErr} style={{ width: 130 }} type="text" maxLength={10} placeholder="NVDA"
+                      value={wlSymbol} onChange={(e) => setWlSymbol(e.target.value.toUpperCase())} aria-label="Ticker to add" />
                     <button type="submit" className="btn btn-primary"><Plus size={14} /> Add</button>
                   </form>
                 </div>
-                {wlErr && <div className="notice">{wlErr}</div>}
+                {wlErr && <div className="notice" key={`e${wlErr}`}>{wlErr}</div>}
                 {watchlistMsg ? (
                   <div className="notice">{watchlistMsg}</div>
+                ) : !watchlistLoaded ? (
+                  <div className="card card-flush">{[0, 1, 2].map((i) => <div key={i} style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)' }}><div className="skeleton" style={{ height: 16, width: `${60 - i * 12}%` }} /></div>)}</div>
                 ) : !watchlist.length ? (
                   <div className="card empty">
-                    <div className="empty-icon"><Bookmark size={22} /></div>
-                    <h3>Your watchlist is empty</h3>
-                    <p>Add a ticker above to start tracking it.</p>
+                    <EmptyArt />
+                    <h3>Nothing saved yet</h3>
+                    <p>Add a ticker above, or save one straight from a forecast.</p>
                   </div>
                 ) : (
                   <div className="card card-flush">
                     <table className="data-tbl">
                       <thead><tr><th>Symbol</th><th>Added</th><th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
                       <tbody>
-                        {watchlist.map((row) => (
-                          <tr key={row.id}>
+                        {watchlist.map((row, i) => (
+                          <tr key={row.id} style={cssVars({ '--i': i })}>
                             <td style={{ fontWeight: 600 }} className="mono">{row.symbol}</td>
                             <td className="muted">{row.added_at ? new Date(row.added_at).toLocaleDateString() : '—'}</td>
                             <td style={{ textAlign: 'right' }}>
-                              <div style={{ display: 'inline-flex', gap: 8 }}>
-                                <button type="button" className="btn btn-secondary btn-sm" onClick={() => { onTabChange('forecast'); void runForecast(row.symbol); }}>Forecast</button>
-                                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleRemoveWatchlist(row.symbol)} title="Remove"><Trash2 size={14} /></button>
+                              <div style={{ display: 'inline-flex', gap: 6 }}>
+                                <button type="button" className="btn btn-secondary btn-sm" onClick={() => { onTabChange('forecast'); void runForecast(row.symbol); }}>Forecast <ArrowRight size={13} className="arrow" /></button>
+                                <button type="button" className="btn btn-ghost btn-sm btn-icon" onClick={() => void handleRemoveWatchlist(row.symbol)} title={`Remove ${row.symbol}`} aria-label={`Remove ${row.symbol}`}><Trash2 size={14} /></button>
                               </div>
                             </td>
                           </tr>
@@ -693,39 +754,41 @@ export function WorkspaceView({
                     </table>
                   </div>
                 )}
-              </>
+              </div>
             )
           )}
 
           {activeTab === 'history' && (
-            !accessToken ? lockedState(<Clock size={22} />, 'Keep a history of your forecasts', 'Signed-in users get an automatic log of every forecast they run.') : (
-              <>
+            !accessToken ? lockedState('Every forecast, logged for you', 'Signed-in users get an automatic history of every forecast they run.') : (
+              <div className="page" key="history">
                 <div className="page-head">
                   <p>Every forecast you’ve run while signed in.</p>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadHistory()}><RefreshCw size={14} /> Refresh</button>
                 </div>
                 {historyMsg ? (
                   <div className="notice">{historyMsg}</div>
+                ) : !historyLoaded ? (
+                  <div className="card card-flush">{[0, 1, 2, 3].map((i) => <div key={i} style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)' }}><div className="skeleton" style={{ height: 16, width: `${70 - i * 10}%` }} /></div>)}</div>
                 ) : !historyItems.length ? (
                   <div className="card empty">
-                    <div className="empty-icon"><Clock size={22} /></div>
+                    <EmptyArt />
                     <h3>No forecasts yet</h3>
-                    <p>Run a forecast and it will show up here.</p>
-                    <button type="button" className="btn btn-primary" onClick={() => onTabChange('forecast')}>Go to Forecast</button>
+                    <p>Run your first forecast and it will show up here automatically.</p>
+                    <button type="button" className="btn btn-primary" onClick={() => onTabChange('forecast')}>Go to Forecast <ArrowRight size={14} className="arrow" /></button>
                   </div>
                 ) : (
                   <div className="card card-flush">
                     <table className="data-tbl">
                       <thead><tr><th>When</th><th>Symbol</th><th>Horizon</th><th>Last close</th><th></th></tr></thead>
                       <tbody>
-                        {historyItems.map((row) => (
-                          <tr key={row.id}>
+                        {historyItems.map((row, i) => (
+                          <tr key={row.id} style={cssVars({ '--i': i })}>
                             <td className="muted">{row.created_at ? new Date(row.created_at).toLocaleString() : '—'}</td>
                             <td style={{ fontWeight: 600 }} className="mono">{row.symbol}</td>
                             <td>{row.horizon} days</td>
                             <td className="num">{row.last_close != null ? fmtMoney(row.last_close) : '—'}</td>
                             <td style={{ textAlign: 'right' }}>
-                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => { onTabChange('forecast'); void runForecast(row.symbol); }}>Run again</button>
+                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => { onTabChange('forecast'); void runForecast(row.symbol); }}>Run again <ArrowRight size={13} className="arrow" /></button>
                             </td>
                           </tr>
                         ))}
@@ -733,15 +796,15 @@ export function WorkspaceView({
                     </table>
                   </div>
                 )}
-              </>
+              </div>
             )
           )}
 
           {activeTab === 'account' && accessToken && profile && (
-            <>
+            <div className="page" key="account">
               {recoveryMode && <div className="notice notice-info">{recoveryBanner || 'Set a new password below.'}</div>}
-              <div className="account-grid">
-                <div className="card">
+              <div className="account-grid stagger">
+                <div className="card" style={cssVars({ '--i': 0 })}>
                   <div className="card-head"><h3>Profile</h3><span className="badge badge-accent" style={{ textTransform: 'capitalize' }}>{tierLabel} plan</span></div>
                   <div className="field">
                     <label>Email</label>
@@ -758,14 +821,13 @@ export function WorkspaceView({
                     <input id="accDisplayName" className="input" type="text" maxLength={60} placeholder="Your name"
                       value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
                   </div>
-                  {profileMsg && <div className="notice notice-success">{profileMsg}</div>}
+                  {profileMsg && <div className={`notice ${profileMsg === 'Profile saved.' ? 'notice-success' : ''}`} key={profileMsg}>{profileMsg}</div>}
                   <button type="button" className="btn btn-primary btn-sm" onClick={handleSaveProfile}>Save changes</button>
                 </div>
 
-                <div className="card">
-                  <div className="card-head"><h3>Usage</h3></div>
-                  <div className="label">Forecasts today</div>
-                  <div style={{ fontSize: 22, fontWeight: 600, marginTop: 4 }}>{runsUsed} <span className="subtle" style={{ fontSize: 14 }}>/ {runsMax || '—'}</span></div>
+                <div className="card" style={cssVars({ '--i': 1 })}>
+                  <div className="card-head"><h3>Usage today</h3></div>
+                  <div style={{ fontSize: 30, fontWeight: 600, letterSpacing: '-0.03em' }}><CountUp to={runsUsed} /> <span className="subtle" style={{ fontSize: 15, fontWeight: 400 }}>of {runsMax || '—'} forecasts</span></div>
                   <div className="meter"><div style={{ width: `${runsMax ? Math.min(100, (runsUsed / runsMax) * 100) : 0}%` }} /></div>
                   <div style={{ marginTop: 16 }}>
                     <div className="kv"><span>Max horizon</span><span>{profile.limits?.max_horizon ?? '—'} trading days</span></div>
@@ -774,7 +836,7 @@ export function WorkspaceView({
                   </div>
                 </div>
 
-                <div className="card">
+                <div className="card" style={cssVars({ '--i': 2 })}>
                   <div className="card-head"><h3>Password</h3></div>
                   <div className="field">
                     <label htmlFor="accNewPassword">New password</label>
@@ -786,35 +848,35 @@ export function WorkspaceView({
                     <input id="accConfirmPassword" className="input" type="password" minLength={8} placeholder="Repeat password"
                       value={pw2} onChange={(e) => setPw2(e.target.value)} />
                   </div>
-                  {pwMsg && <div className={`notice ${pwMsg === 'Password updated.' ? 'notice-success' : 'notice-info'}`}>{pwMsg}</div>}
-                  <button type="button" className="btn btn-secondary btn-sm" disabled={pwBusy} onClick={handleChangePassword}>
-                    <Lock size={14} /> {pwBusy ? 'Updating…' : 'Update password'}
+                  {pwMsg && <div className={`notice ${pwMsg === 'Password updated.' ? 'notice-success' : 'notice-info'}`} key={pwMsg}>{pwMsg}</div>}
+                  <button type="button" className={`btn btn-secondary btn-sm${pwBusy ? ' btn-loading' : ''}`} disabled={pwBusy} onClick={handleChangePassword}>
+                    {!pwBusy && <Lock size={14} />} {pwBusy ? 'Updating' : 'Update password'}
                   </button>
                 </div>
 
-                <div className="card">
+                <div className="card" style={cssVars({ '--i': 3 })}>
                   <div className="card-head"><h3>Sessions</h3></div>
-                  <p className="muted" style={{ marginBottom: 16 }}>Sign out of this browser, or everywhere you’re signed in.</p>
+                  <p className="muted" style={{ marginBottom: 16 }}>Sign out here, or everywhere you’re signed in.</p>
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleSignOut()}><LogOut size={14} /> Sign out</button>
-                    <button type="button" className="btn btn-danger btn-sm" onClick={() => void handleSignOut('global')}>Sign out all devices</button>
+                    <button type="button" className="btn btn-danger btn-sm" onClick={() => void handleSignOut('global')}>Sign out everywhere</button>
                   </div>
                 </div>
               </div>
 
               {profile.tier === 'admin' && (
-                <div className="card" style={{ marginTop: 16 }}>
+                <div className="card page" style={{ marginTop: 14 }}>
                   <div className="card-head">
-                    <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Shield size={16} color="var(--accent)" /> Admin · user tiers</h3>
+                    <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Shield size={16} className="accent" /> Admin · user tiers</h3>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={loadAdminUsers}><RefreshCw size={14} /> Load users</button>
                   </div>
-                  {adminMsg && <div className="notice notice-info">{adminMsg}</div>}
+                  {adminMsg && <div className="notice notice-info" key={adminMsg}>{adminMsg}</div>}
                   {adminUsers.length > 0 && (
                     <table className="data-tbl">
                       <thead><tr><th>Email</th><th>Tier</th><th></th></tr></thead>
                       <tbody>
-                        {adminUsers.map((u) => (
-                          <tr key={u.id}>
+                        {adminUsers.map((u, i) => (
+                          <tr key={u.id} style={cssVars({ '--i': i })}>
                             <td>{u.email || u.id}</td>
                             <td>
                               <select className="input" style={{ height: 32, width: 110, fontSize: 13 }}
@@ -835,7 +897,41 @@ export function WorkspaceView({
                   )}
                 </div>
               )}
-            </>
+            </div>
+          )}
+
+          {activeTab === 'settings' && (
+            <div className="page stack" key="settings">
+              <div className="card">
+                <div className="card-head">
+                  <div>
+                    <h3>Appearance</h3>
+                    <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>Choose how MarketPulse looks on this device.</p>
+                  </div>
+                </div>
+                <div className="theme-options">
+                  {([
+                    ['dark', 'Dark', <div className="theme-preview tp-dark" key="d"><div className="s"><i /><i /><i /></div><div className="m"><b /><em /></div></div>],
+                    ['light', 'Light', <div className="theme-preview tp-light" key="l"><div className="s"><i /><i /><i /></div><div className="m"><b /><em /></div></div>],
+                    ['system', 'Match system', <div className="tp-half" key="s"><div className="theme-preview tp-dark"><div className="s"><i /><i /></div><div className="m"><b /></div></div><div className="theme-preview tp-light"><div className="s"><i /><i /></div><div className="m"><b /></div></div></div>],
+                  ] as const).map(([id, label, preview]) => (
+                    <button key={id} type="button" className={`theme-opt${themePref === id ? ' active' : ''}`} aria-pressed={themePref === id}
+                      onClick={(e) => onTheme(id, { x: e.clientX, y: e.clientY })}>
+                      {preview}
+                      <div className="theme-opt-name">
+                        {label}
+                        {themePref === id && <span className="check"><Check size={11} strokeWidth={3} /></span>}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="card">
+                <div className="card-head"><h3>Keyboard</h3></div>
+                <div className="kv"><span>Jump to ticker search</span><span className="kbd" style={{ position: 'static', transform: 'none' }}>⌘K</span></div>
+                <div className="kv"><span>Run forecast from the ticker field</span><span className="kbd" style={{ position: 'static', transform: 'none' }}>Enter</span></div>
+              </div>
+            </div>
           )}
         </div>
       </div>
@@ -843,19 +939,20 @@ export function WorkspaceView({
       {assistantOpen && (
         <aside className="assistant">
           <div className="assistant-head">
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Sparkles size={16} color="var(--accent)" /> Assistant</span>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAssistantOpen(false)} aria-label="Close assistant"><X size={16} /></button>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Sparkles size={16} className="accent" /> Assistant</span>
+            <button type="button" className="btn btn-ghost btn-sm btn-icon" onClick={() => setAssistantOpen(false)} aria-label="Close assistant"><X size={16} /></button>
           </div>
-          <div className="assistant-body">
+          <div className="assistant-body" ref={chatBodyRef}>
             {!chatMessages.length ? (
-              <>
-                <p className="muted">Ask about expected moves, volatility, or price ranges for any US ticker.</p>
+              <div className="assistant-intro">
+                <h3>Ask about any ticker.</h3>
+                <p className="muted">Ranges, typical moves, comparisons. Answers come straight from the forecast model.</p>
                 <div className="suggestions">
-                  {SUGGESTIONS.map((q) => (
-                    <button key={q} type="button" className="suggestion" onClick={() => void handleChatSend(q)}>{q}</button>
+                  {SUGGESTIONS.map((q, i) => (
+                    <button key={q} type="button" className="suggestion" style={cssVars({ '--i': i })} onClick={() => void handleChatSend(q)}>{q}</button>
                   ))}
                 </div>
-              </>
+              </div>
             ) : (
               chatMessages.map((m, i) => (
                 <div key={i} className={`msg ${m.role === 'user' ? 'msg-user' : 'msg-bot'}`}>
@@ -863,7 +960,7 @@ export function WorkspaceView({
                 </div>
               ))
             )}
-            {chatBusy && <div className="msg msg-bot subtle">Thinking…</div>}
+            {chatBusy && <div className="msg msg-bot" aria-label="Assistant is typing"><span className="typing" style={{ padding: 0 }}><i /><i /><i /></span></div>}
           </div>
           <form className="assistant-input" onSubmit={(e) => { e.preventDefault(); void handleChatSend(); }}>
             <textarea
@@ -871,8 +968,9 @@ export function WorkspaceView({
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void handleChatSend(); } }}
+              aria-label="Message the assistant"
             />
-            <button type="submit" className="btn btn-primary" disabled={chatBusy || !chatInput.trim()} aria-label="Send"><Send size={15} /></button>
+            <button type="submit" className="btn btn-primary btn-icon" style={{ height: 42, width: 42 }} disabled={chatBusy || !chatInput.trim()} aria-label="Send"><Send size={15} /></button>
           </form>
         </aside>
       )}
