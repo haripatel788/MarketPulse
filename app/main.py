@@ -14,6 +14,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pandas.tseries.holiday import (
     AbstractHolidayCalendar,
     GoodFriday,
@@ -366,8 +367,17 @@ app.include_router(watchlist_routes.router, prefix="/api")
 app.include_router(forecast_history_routes.router, prefix="/api")
 
 
+FRONTEND_DIST = os.path.join("frontend", "dist")
+FRONTEND_ASSETS = os.path.join(FRONTEND_DIST, "assets")
+if os.path.isdir(FRONTEND_ASSETS):
+    app.mount("/assets", StaticFiles(directory=FRONTEND_ASSETS), name="assets")
+
+
 @app.get("/")
 def root() -> FileResponse:
+    dist_index = os.path.join(FRONTEND_DIST, "index.html")
+    if os.path.isfile(dist_index):
+        return FileResponse(dist_index)
     return FileResponse("public/index.html")
 
 
