@@ -108,7 +108,7 @@ export function LandingView({ onOpenApp, onOpenAuth, isAuthenticated }: LandingV
     });
     const maxV = Math.max(...pts.map((p) => p.hi95), 112);
     const minV = Math.min(...pts.map((p) => p.lo95), 88);
-    const px = (d: number) => 24 + (d / Math.max(1, simDays)) * 296;
+    const px = (d: number) => 20 + (d / Math.max(1, simDays)) * 276;
     const py = (v: number) => 16 + (1 - (v - minV) / (maxV - minV)) * 140;
     const poly95 = [...pts.map((p) => `${px(p.d)},${py(p.hi95)}`), ...[...pts].reverse().map((p) => `${px(p.d)},${py(p.lo95)}`)].join(' ');
     const poly80 = [...pts.map((p) => `${px(p.d)},${py(p.hi80)}`), ...[...pts].reverse().map((p) => `${px(p.d)},${py(p.lo80)}`)].join(' ');
@@ -206,23 +206,23 @@ export function LandingView({ onOpenApp, onOpenAuth, isAuthenticated }: LandingV
               </div>
             </div>
 
-            <svg viewBox="0 0 360 172" style={{ width: '100%', height: 'auto', display: 'block' }}>
+            <svg viewBox="0 0 385 172" style={{ width: '100%', height: 'auto', display: 'block' }}>
               <defs>
                 <linearGradient id="lpConeGrad" x1="0" y1="0" x2="1" y2="0">
                   <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.16" />
                   <stop offset="100%" stopColor="#34d399" stopOpacity="0.28" />
                 </linearGradient>
               </defs>
-              <line x1="24" y1="36" x2="320" y2="36" stroke="rgba(255,255,255,0.06)" />
-              <line x1="24" y1="86" x2="320" y2="86" stroke="rgba(255,255,255,0.06)" />
-              <line x1="24" y1="136" x2="320" y2="136" stroke="rgba(255,255,255,0.06)" />
+              <line x1="20" y1="36" x2="296" y2="36" stroke="rgba(255,255,255,0.06)" />
+              <line x1="20" y1="86" x2="296" y2="86" stroke="rgba(255,255,255,0.06)" />
+              <line x1="20" y1="136" x2="296" y2="136" stroke="rgba(255,255,255,0.06)" />
               <polygon points={simCone.poly95} fill="rgba(34,211,238,0.08)" />
               <polygon points={simCone.poly80} fill="url(#lpConeGrad)" />
-              <line x1="24" y1={simCone.centerY} x2="320" y2={simCone.centerY} stroke="rgba(243,244,246,0.45)" strokeDasharray="4 4" />
-              <circle cx="24" cy={simCone.centerY} r="4" fill="#22d3ee" />
-              <text x="326" y="34" fontFamily="JetBrains Mono, monospace" fontSize="9.5" fill="#9ca3af">{simCone.end95}</text>
-              <text x="326" y="64" fontFamily="JetBrains Mono, monospace" fontSize="9.5" fill="#22d3ee">{simCone.end80}</text>
-              <text x="326" y={simCone.centerY + 3} fontFamily="JetBrains Mono, monospace" fontSize="9.5" fill="#f3f4f6">1σ ±{simCone.endMovePct}%</text>
+              <line x1="20" y1={simCone.centerY} x2="296" y2={simCone.centerY} stroke="rgba(243,244,246,0.45)" strokeDasharray="4 4" />
+              <circle cx="20" cy={simCone.centerY} r="4" fill="#22d3ee" />
+              <text x="304" y="34" fontFamily="JetBrains Mono, monospace" fontSize="9.5" fill="#9ca3af">{simCone.end95}</text>
+              <text x="304" y="64" fontFamily="JetBrains Mono, monospace" fontSize="9.5" fill="#22d3ee">{simCone.end80}</text>
+              <text x="304" y={simCone.centerY + 3} fontFamily="JetBrains Mono, monospace" fontSize="9.5" fill="#f3f4f6">1σ ±{simCone.endMovePct}%</text>
             </svg>
 
             <div className="sim-controls">

@@ -212,16 +212,16 @@ input, textarea, select { font-family: inherit; }
   max-width: 1120px;
   width: 100%;
   margin: 0 auto;
-  padding: 56px 24px 90px;
+  padding: 36px 24px 90px;
   flex: 1;
 }
 
 .lp-hero {
   display: grid;
   grid-template-columns: 1.05fr 0.95fr;
-  gap: 44px;
+  gap: 36px;
   align-items: center;
-  padding: 24px 0 72px;
+  padding: 12px 0 56px;
   border-bottom: 1px solid var(--border);
 }
 .pulse-tag {
