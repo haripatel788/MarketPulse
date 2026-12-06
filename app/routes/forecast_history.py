@@ -1,7 +1,10 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.auth import get_current_user, get_supabase_required
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/forecasts", tags=["forecasts"])
 
 
@@ -24,4 +27,5 @@ def forecast_history(
         )
         return {"items": res.data or []}
     except Exception as exc:
+        logger.exception("forecast_history failed")
         raise HTTPException(status_code=503, detail="Forecast history is temporarily unavailable.") from exc

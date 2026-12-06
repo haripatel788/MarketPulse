@@ -1,9 +1,12 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.auth import get_current_user, get_supabase_required
 from app.security.sanitizer import sanitize_ticker
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/watchlist", tags=["watchlist"])
 
 
@@ -24,6 +27,7 @@ def list_watchlist(user: dict = Depends(get_current_user)) -> dict:
         )
         return {"items": res.data or []}
     except Exception as exc:
+        logger.exception("watchlist operation failed")
         raise HTTPException(status_code=503, detail="Watchlist is temporarily unavailable.") from exc
 
 
@@ -45,6 +49,7 @@ def add_watchlist(body: WatchlistAdd, user: dict = Depends(get_current_user)) ->
         sb.table("watchlists").insert({"user_id": user["id"], "symbol": sym}).execute()
         return {"symbol": sym, "already": False}
     except Exception as exc:
+        logger.exception("watchlist operation failed")
         raise HTTPException(status_code=503, detail="Watchlist is temporarily unavailable.") from exc
 
 
@@ -56,4 +61,5 @@ def remove_watchlist(symbol: str, user: dict = Depends(get_current_user)) -> dic
         sb.table("watchlists").delete().eq("user_id", user["id"]).eq("symbol", sym).execute()
         return {"removed": sym}
     except Exception as exc:
+        logger.exception("watchlist operation failed")
         raise HTTPException(status_code=503, detail="Watchlist is temporarily unavailable.") from exc
