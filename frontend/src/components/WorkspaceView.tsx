@@ -4,14 +4,16 @@ import {
   Bookmark,
   Clock,
   Lock,
-  LogIn,
   LogOut,
-  MessageSquare,
   Play,
   Plus,
   RefreshCw,
+  Send,
   Shield,
+  Sparkles,
+  Trash2,
   User,
+  X,
 } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { apiFetch, formatApiError, normalizeTickerInput } from '../api';
@@ -38,7 +40,7 @@ interface WorkspaceViewProps {
   activeTab: WorkspaceTab;
   onTabChange: (tab: WorkspaceTab) => void;
   onOpenLanding: () => void;
-  onOpenAuth: () => void;
+  onOpenAuth: (mode: 'signin' | 'signup') => void;
   onUnauthorized: () => void;
   onProfileRefresh: () => Promise<void>;
   onProfileUpdate: (p: UserProfile) => void;
@@ -57,12 +59,6 @@ function getMarketStatusLabel(): string {
   const mins = et.getHours() * 60 + et.getMinutes();
   if (mins >= 9 * 60 + 30 && mins < 16 * 60) return 'US Regular Session';
   return 'After Hours (ET)';
-}
-
-function handleSpotlight(e: React.MouseEvent<HTMLElement>) {
-  const rect = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-  e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
 }
 
 export function WorkspaceView({
@@ -92,7 +88,9 @@ export function WorkspaceView({
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
 
   const [chatInput, setChatInput] = useState('');
-  const [chatOutput, setChatOutput] = useState('');
+  const [chatMessages, setChatMessages] = useState<{ role: 'user' | 'bot'; text: string }[]>([]);
+  const [chatBusy, setChatBusy] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [watchlistMsg, setWatchlistMsg] = useState('');
@@ -177,7 +175,6 @@ export function WorkspaceView({
     setWatchlistMsg('');
     if (!accessToken) {
       setWatchlist([]);
-      setWatchlistMsg('Sign in to manage your saved watchlist.');
       return;
     }
     const r = await apiFetch('/api/watchlist', accessToken, onUnauthorized);
@@ -197,7 +194,6 @@ export function WorkspaceView({
     setHistoryMsg('');
     if (!accessToken) {
       setHistoryItems([]);
-      setHistoryMsg('Sign in to view your saved forecast history.');
       return;
     }
     const r = await apiFetch('/api/forecasts/history', accessToken, onUnauthorized);
@@ -254,14 +250,16 @@ export function WorkspaceView({
     }
   }
 
-  async function handleChatSend() {
-    const text = chatInput.trim();
-    if (!text) return;
+  async function handleChatSend(preset?: string) {
+    const text = (preset ?? chatInput).trim();
+    if (!text || chatBusy) return;
+    setChatInput('');
+    setChatMessages((m) => [...m, { role: 'user', text }]);
     if (!accessToken && !bootstrap.chat?.allow_public) {
-      setChatOutput('Sign in to use the MarketPulse Assistant.');
+      setChatMessages((m) => [...m, { role: 'bot', text: 'Sign in to use the assistant. It’s free.' }]);
       return;
     }
-    setChatOutput('Thinking…');
+    setChatBusy(true);
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 25000);
     try {
@@ -272,16 +270,14 @@ export function WorkspaceView({
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(formatApiError(j, r.status));
-      setChatOutput(j.reply || '(empty reply)');
+      setChatMessages((m) => [...m, { role: 'bot', text: j.reply || '(empty reply)' }]);
     } catch (e) {
       const err = e as Error;
-      setChatOutput(
-        err.name === 'AbortError'
-          ? 'Chat request timed out after 25s. Try a shorter prompt.'
-          : String(err.message || err),
-      );
+      const msg = err.name === 'AbortError' ? 'Request timed out after 25s. Try a shorter question.' : String(err.message || err);
+      setChatMessages((m) => [...m, { role: 'bot', text: msg }]);
     } finally {
       clearTimeout(timer);
+      setChatBusy(false);
     }
   }
 
@@ -408,209 +404,207 @@ export function WorkspaceView({
 
   const tierLabel = accessToken && profile ? String(profile.tier || 'free') : 'guest';
   const fmtMoney = (v: number) => `$${Number(v).toFixed(2)}`;
+  const displayLabel = profile?.display_name || profile?.email?.split('@')[0] || 'Account';
+  const initials = displayLabel.slice(0, 2).toUpperCase();
+  const lastIdx = prediction ? prediction.predicted_dates.length - 1 : 0;
+  const runsUsed = profile?.forecasts_today ?? 0;
+  const runsMax = profile?.limits?.forecasts_per_day ?? 0;
+
+  const NAV: { id: WorkspaceTab; label: string; icon: typeof Activity; locked: boolean }[] = [
+    { id: 'forecast', label: 'Forecast', icon: Activity, locked: false },
+    { id: 'watchlist', label: 'Watchlist', icon: Bookmark, locked: !accessToken },
+    { id: 'history', label: 'History', icon: Clock, locked: !accessToken },
+    { id: 'account', label: 'Account', icon: User, locked: !accessToken },
+  ];
+  const pageTitle = NAV.find((n) => n.id === activeTab)?.label ?? 'Forecast';
+
+  const lockedState = (icon: React.ReactNode, title: string, body: string) => (
+    <div className="card empty">
+      <div className="empty-icon">{icon}</div>
+      <h3>{title}</h3>
+      <p>{body}</p>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+        <button type="button" className="btn btn-primary" onClick={() => onOpenAuth('signup')}>Create free account</button>
+        <button type="button" className="btn btn-secondary" onClick={() => onOpenAuth('signin')}>Sign in</button>
+      </div>
+    </div>
+  );
+
+  const SUGGESTIONS = [
+    `What is ${symbol || 'AAPL'}'s 5-day 80% range?`,
+    'Is NVDA more volatile than SPY right now?',
+    'Explain what a 95% range means.',
+  ];
 
   return (
-    <section className="view">
-      <div className="ticker-bar">
-        <div className="ticker-label">MARKETS</div>
-        <div className="ticker-scroll-wrap">
-          <div className="ticker-scroll">
-            {!quotes.length ? (
-              <div className="ticker-item">Live quotes unavailable</div>
-            ) : (
-              [...quotes, ...quotes].map((q, idx) => {
-                const up = q.change >= 0;
-                const sign = up ? '+' : '';
-                return (
-                  <div className="ticker-item" key={`${q.symbol}-${idx}`}>
-                    <span className="sym">{q.symbol}</span>
-                    <span>{q.price.toFixed(2)}</span>
-                    <span className={up ? 'up' : 'dn'}>
-                      {sign}{q.change.toFixed(2)} ({sign}{q.change_pct.toFixed(2)}%)
-                    </span>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      </div>
-
-      <header className="ws-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-          <button type="button" className="brand" onClick={onOpenLanding} title="Back to MarketPulse Overview">
-            <span className="brand-mark"><Activity size={15} /></span>
-            <span className="brand-name">MarketPulse</span>
-          </button>
-
-          <nav className="ws-nav">
-            <button type="button" className={`ws-tab${activeTab === 'forecast' ? ' active' : ''}`} onClick={() => onTabChange('forecast')}>
-              <Activity size={13} />
-              Forecast
-            </button>
-            <button type="button" className={`ws-tab${activeTab === 'watchlist' ? ' active' : ''}`} onClick={() => onTabChange('watchlist')}>
-              <Bookmark size={13} />
-              Watchlist
-            </button>
-            <button type="button" className={`ws-tab${activeTab === 'history' ? ' active' : ''}`} onClick={() => onTabChange('history')}>
-              <Clock size={13} />
-              History
-            </button>
-            <button type="button" className={`ws-tab${activeTab === 'account' ? ' active' : ''}`} onClick={() => onTabChange('account')}>
-              <User size={13} />
-              Account
-            </button>
-          </nav>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span className="badge">{marketStatus}</span>
+    <section className={`view ws${assistantOpen ? ' with-assistant' : ''}`}>
+      <aside className="sidebar">
+        <button type="button" className="brand" onClick={onOpenLanding} title="Back to home">
+          <span className="brand-mark"><Activity size={16} /></span>
+          <span>MarketPulse</span>
+        </button>
+        <div className="nav-section">Workspace</div>
+        {NAV.map(({ id, label, icon: Icon, locked }) => (
           <button
+            key={id}
             type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => (accessToken ? onTabChange('account') : onOpenAuth())}
+            className={`nav-item${activeTab === id ? ' active' : ''}`}
+            onClick={() => (id === 'account' && locked ? onOpenAuth('signin') : onTabChange(id))}
           >
-            {accessToken ? <User size={13} /> : <LogIn size={13} />}
-            <span>{accessToken && profile ? profile.display_name || profile.email || 'Account' : 'Sign in'}</span>
+            <Icon size={16} />
+            {label}
+            {locked && <Lock size={12} className="lock" />}
           </button>
+        ))}
+        <div className="nav-section">Tools</div>
+        <button type="button" className={`nav-item${assistantOpen ? ' active' : ''}`} onClick={() => setAssistantOpen((o) => !o)}>
+          <Sparkles size={16} />
+          Assistant
+        </button>
+
+        <div className="sidebar-foot">
+          {accessToken && profile ? (
+            <button type="button" className="user-chip" onClick={() => onTabChange('account')}>
+              <div className="avatar">{initials}</div>
+              <div className="user-chip-text">
+                <div>{displayLabel}</div>
+                <span>{tierLabel} plan</span>
+              </div>
+            </button>
+          ) : (
+            <div className="guest-card">
+              <p>You’re browsing as a guest. Sign up to save watchlists and forecast up to 14 days ahead.</p>
+              <button type="button" className="btn btn-primary btn-sm btn-full" onClick={() => onOpenAuth('signup')}>Create free account</button>
+              <button type="button" className="btn btn-ghost btn-sm btn-full" style={{ marginTop: 4 }} onClick={() => onOpenAuth('signin')}>Sign in</button>
+            </div>
+          )}
         </div>
-      </header>
+      </aside>
 
-      {activeTab === 'forecast' && (
-        <div className="ws-command-dock">
-          <div className="dock-group">
-            <div className="dock-ticker-wrap">
-              <input
-                ref={symbolInputRef}
-                className="input input-mono"
-                style={{ width: 150, paddingRight: 44 }}
-                type="text"
-                maxLength={10}
-                placeholder="AAPL"
-                value={symbol}
-                onChange={(e) => setSymbol(e.target.value.toUpperCase())}
-                onBlur={() => setSymbol(normalizeTickerInput(symbol))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void runForecast();
-                }}
-              />
-              <span className="dock-kbd">⌘K</span>
-            </div>
-
-            {QUICK_TICKERS.map((q) => (
-              <button
-                key={q}
-                type="button"
-                className={`chip-btn${symbol === q ? ' active' : ''}`}
-                onClick={() => void runForecast(q)}
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-
-          <div className="dock-group">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-2)' }}>
-                HORIZON: <strong style={{ color: 'var(--cyan)' }}>{horizon}d</strong> / {maxHorizon}d ({tierLabel})
-              </span>
-              <input
-                type="range"
-                min={1}
-                max={maxHorizon}
-                value={horizon}
-                style={{ width: 130, accentColor: 'var(--cyan)' }}
-                onChange={(e) => setHorizon(parseInt(e.target.value, 10))}
-              />
-            </div>
-
-            <button
-              type="button"
-              className="btn btn-cyan btn-sm"
-              disabled={forecastState === 'loading'}
-              onClick={() => void runForecast()}
-            >
-              <Play size={13} />
-              {forecastState === 'loading' ? 'Running…' : 'Run Forecast'}
+      <div className="ws-main">
+        <header className="topbar">
+          <h1>{pageTitle}</h1>
+          <div className="topbar-right">
+            <span className="badge"><span className="dot" style={{ color: marketStatus === 'US Regular Session' ? 'var(--green)' : 'var(--ink-3)' }} />{marketStatus}</span>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAssistantOpen((o) => !o)}>
+              <Sparkles size={14} /> Ask AI
             </button>
           </div>
-        </div>
-      )}
+        </header>
 
-      <div className="ws-body">
-        <main className="ws-main">
+        <div className="ws-content" key={activeTab}>
           {activeTab === 'forecast' && (
             <>
+              {quotes.length > 0 && (
+                <div className="tape">
+                  {quotes.map((q) => {
+                    const up = q.change >= 0;
+                    return (
+                      <button type="button" className="tape-item" key={q.symbol} onClick={() => void runForecast(q.symbol)} title={`Forecast ${q.symbol}`}>
+                        <strong>{q.symbol}</strong>
+                        <span className="num">{q.price.toFixed(2)}</span>
+                        <span className={`num ${up ? 'up' : 'dn'}`}>{up ? '+' : ''}{q.change_pct.toFixed(2)}%</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="card query-card">
+                <div className="query-field">
+                  <label className="label" htmlFor="tickerInput">Ticker</label>
+                  <div className="ticker-input">
+                    <input
+                      id="tickerInput"
+                      ref={symbolInputRef}
+                      className="input input-mono"
+                      type="text"
+                      maxLength={10}
+                      placeholder="AAPL"
+                      value={symbol}
+                      onChange={(e) => setSymbol(e.target.value.toUpperCase())}
+                      onBlur={() => setSymbol(normalizeTickerInput(symbol))}
+                      onKeyDown={(e) => { if (e.key === 'Enter') void runForecast(); }}
+                    />
+                    <span className="kbd">⌘K</span>
+                  </div>
+                </div>
+                <div className="query-field">
+                  <span className="label">Popular</span>
+                  <div className="chips">
+                    {QUICK_TICKERS.map((q) => (
+                      <button key={q} type="button" className={`chip${symbol === q ? ' active' : ''}`} onClick={() => void runForecast(q)}>{q}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="query-field horizon">
+                  <div className="horizon-head">
+                    <label className="label" htmlFor="horizonRange">Horizon</label>
+                    <span><strong>{horizon} trading days</strong> <span className="subtle">/ max {maxHorizon}</span></span>
+                  </div>
+                  <input id="horizonRange" type="range" min={1} max={maxHorizon} value={horizon} onChange={(e) => setHorizon(parseInt(e.target.value, 10))} />
+                </div>
+                <button type="button" className="btn btn-primary" disabled={forecastState === 'loading'} onClick={() => void runForecast()}>
+                  <Play size={14} />
+                  {forecastState === 'loading' ? 'Running…' : 'Run forecast'}
+                </button>
+              </div>
+
               {forecastError && <div className="notice">{forecastError}</div>}
 
               {forecastState === 'empty' && (
-                <div className="state-box spotlight" onMouseMove={handleSpotlight}>
-                  <h2>Volatility &amp; Price-Range Terminal</h2>
-                  <p>
-                    Enter any US ticker in the command bar above (or press <code style={{ fontFamily: 'var(--mono)' }}>⌘K</code>) to project its HAR(1, 5, 22) volatility cone.
-                  </p>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-                    <span className="badge">Garman-Klass + Gap</span>
-                    <span className="badge badge-cyan">80% / 95% Cones</span>
-                    <span className="badge">Zero Directional Bias</span>
-                  </div>
+                <div className="card empty">
+                  <div className="empty-icon"><Activity size={22} /></div>
+                  <h3>Run your first forecast</h3>
+                  <p>Enter a ticker above, or pick a popular one, to see its calibrated price range over the coming days.</p>
+                  <button type="button" className="btn btn-primary" onClick={() => void runForecast(symbol || 'AAPL')}>
+                    Forecast {symbol || 'AAPL'}
+                  </button>
                 </div>
               )}
 
               {forecastState === 'loading' && (
-                <div className="state-box">
+                <div className="card empty">
                   <div className="spinner" />
-                  <h2>Computing volatility cone…</h2>
-                  <p>Fetching daily OHLC history and fitting HAR regressions for <strong>{loadingSymbol}</strong>.</p>
+                  <h3>Forecasting {loadingSymbol}…</h3>
+                  <p>Fetching 10 years of daily prices and fitting the volatility model.</p>
                 </div>
               )}
 
               {forecastState === 'results' && prediction && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 12 }}>
+                <div className="stack">
+                  <div className="result-head">
                     <div>
-                      <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1 }}>{prediction.symbol}</div>
-                      <div style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)', marginTop: 4 }}>
-                        {prediction.data_source} · {prediction.model}
-                      </div>
+                      <div className="sym">{prediction.symbol}</div>
+                      <div className="label">{prediction.data_source} · {prediction.model}</div>
                     </div>
                     <div style={{ textAlign: 'right' }}>
-                      <div className="kpi-label" style={{ marginBottom: 2 }}>Last Close</div>
-                      <div style={{ fontFamily: 'var(--mono)', fontSize: 28, fontWeight: 600 }}>${prediction.last_close.toFixed(2)}</div>
+                      <div className="label">Last close</div>
+                      <div className="price">${prediction.last_close.toFixed(2)}</div>
                     </div>
                   </div>
 
-                  <div className="kpi-grid">
-                    <div className="kpi-card spotlight" onMouseMove={handleSpotlight}>
-                      <div className="kpi-label">1-Day Expected Move</div>
-                      <div className="kpi-val" style={{ color: 'var(--cyan)' }}>±{prediction.daily_vol_pct.toFixed(2)}%</div>
+                  <div className="kpi-grid" style={{ marginBottom: 0 }}>
+                    <div className="card kpi">
+                      <div className="label">Typical daily move</div>
+                      <div className="kpi-val" style={{ color: 'var(--accent)' }}>±{prediction.daily_vol_pct.toFixed(2)}%</div>
                     </div>
-                    <div className="kpi-card spotlight" onMouseMove={handleSpotlight}>
-                      <div className="kpi-label">80% range · day {prediction.predicted_dates.length}</div>
-                      <div className="kpi-val">
-                        {fmtMoney(prediction.predicted_price_low[prediction.predicted_dates.length - 1])} –{' '}
-                        {fmtMoney(prediction.predicted_price_high[prediction.predicted_dates.length - 1])}
-                      </div>
+                    <div className="card kpi">
+                      <div className="label">80% range on day {lastIdx + 1}</div>
+                      <div className="kpi-val">{fmtMoney(prediction.predicted_price_low[lastIdx])} – {fmtMoney(prediction.predicted_price_high[lastIdx])}</div>
                     </div>
-                    <div className="kpi-card spotlight" onMouseMove={handleSpotlight}>
-                      <div className="kpi-label">95% range · day {prediction.predicted_dates.length}</div>
-                      <div className="kpi-val">
-                        {fmtMoney(prediction.predicted_price_low_95[prediction.predicted_dates.length - 1])} –{' '}
-                        {fmtMoney(prediction.predicted_price_high_95[prediction.predicted_dates.length - 1])}
-                      </div>
-                    </div>
-                    <div className="kpi-card spotlight" onMouseMove={handleSpotlight}>
-                      <div className="kpi-label">Center Line</div>
-                      <div className="kpi-val">Last Close (0% drift)</div>
+                    <div className="card kpi">
+                      <div className="label">95% range on day {lastIdx + 1}</div>
+                      <div className="kpi-val">{fmtMoney(prediction.predicted_price_low_95[lastIdx])} – {fmtMoney(prediction.predicted_price_high_95[lastIdx])}</div>
                     </div>
                   </div>
 
                   <div className="card">
                     <div className="card-head">
-                      <h3>Interactive Price Cone (hover to inspect days)</h3>
-                      <div style={{ display: 'flex', gap: 14, fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-2)' }}>
-                        <span>● 80% band</span>
-                        <span style={{ color: 'var(--ink-3)' }}>● 95% band</span>
+                      <h3>Price cone</h3>
+                      <div className="legend">
+                        <span><i className="swatch" style={{ background: '#a5b4fc' }} />80% range</span>
+                        <span><i className="swatch" style={{ background: '#e0e7ff' }} />95% range</span>
                       </div>
                     </div>
                     <ConeChart
@@ -624,38 +618,27 @@ export function WorkspaceView({
                     />
                   </div>
 
-                  <div className="card">
-                    <div className="card-head">
-                      <h3>{prediction.predicted_dates.length}-day schedule for {prediction.symbol}</h3>
+                  <div className="card card-flush">
+                    <div className="card-head" style={{ padding: '16px 20px 0' }}>
+                      <h3>Day-by-day ranges</h3>
                     </div>
                     <div style={{ overflowX: 'auto' }}>
                       <table className="data-tbl">
                         <thead>
-                          <tr>
-                            <th>#</th>
-                            <th>Date</th>
-                            <th>Day</th>
-                            <th>1σ Move</th>
-                            <th>80% Low</th>
-                            <th>80% High</th>
-                            <th>95% Low</th>
-                            <th>95% High</th>
-                          </tr>
+                          <tr><th>#</th><th>Date</th><th>Typical move</th><th>80% low</th><th>80% high</th><th>95% low</th><th>95% high</th></tr>
                         </thead>
                         <tbody>
                           {prediction.predicted_dates.map((dt, i) => {
                             const d = new Date(`${dt}T12:00:00`);
-                            const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
                             return (
                               <tr key={dt}>
-                                <td style={{ color: 'var(--ink-3)' }}>{String(i + 1).padStart(2, '0')}</td>
-                                <td>{label}</td>
-                                <td style={{ color: 'var(--ink-3)' }}>{DAYS[d.getDay()]}</td>
-                                <td style={{ color: 'var(--cyan)' }}>±{Number(prediction.expected_move_pct[i]).toFixed(2)}%</td>
-                                <td>{fmtMoney(prediction.predicted_price_low[i])}</td>
-                                <td>{fmtMoney(prediction.predicted_price_high[i])}</td>
-                                <td>{fmtMoney(prediction.predicted_price_low_95[i])}</td>
-                                <td>{fmtMoney(prediction.predicted_price_high_95[i])}</td>
+                                <td className="subtle">{i + 1}</td>
+                                <td>{DAYS[d.getDay()]}, {d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
+                                <td className="num" style={{ color: 'var(--accent)' }}>±{Number(prediction.expected_move_pct[i]).toFixed(2)}%</td>
+                                <td className="num">{fmtMoney(prediction.predicted_price_low[i])}</td>
+                                <td className="num">{fmtMoney(prediction.predicted_price_high[i])}</td>
+                                <td className="num muted">{fmtMoney(prediction.predicted_price_low_95[i])}</td>
+                                <td className="num muted">{fmtMoney(prediction.predicted_price_high_95[i])}</td>
                               </tr>
                             );
                           })}
@@ -669,222 +652,180 @@ export function WorkspaceView({
           )}
 
           {activeTab === 'watchlist' && (
-            <div style={{ maxWidth: 820 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, gap: 12, flexWrap: 'wrap' }}>
-                <div>
-                  <h2 style={{ fontSize: 22, fontWeight: 600 }}>Watchlist</h2>
-                  <p style={{ fontSize: 13, color: 'var(--ink-2)' }}>Track core tickers and jump directly into a HAR forecast.</p>
+            !accessToken ? lockedState(<Bookmark size={22} />, 'Save tickers to a watchlist', 'Create a free account to keep a list of stocks and forecast any of them in one click.') : (
+              <>
+                <div className="page-head">
+                  <p>Your saved tickers. Click Forecast to jump straight to a range.</p>
+                  <form className="inline-form" onSubmit={(e) => { e.preventDefault(); void handleAddWatchlist(); }}>
+                    <input className="input input-mono" style={{ width: 130 }} type="text" maxLength={10} placeholder="NVDA"
+                      value={wlSymbol} onChange={(e) => setWlSymbol(e.target.value.toUpperCase())} />
+                    <button type="submit" className="btn btn-primary"><Plus size={14} /> Add</button>
+                  </form>
                 </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <input
-                    className="input input-mono"
-                    style={{ width: 130 }}
-                    type="text"
-                    maxLength={10}
-                    placeholder="NVDA"
-                    value={wlSymbol}
-                    onChange={(e) => setWlSymbol(e.target.value.toUpperCase())}
-                    onBlur={() => setWlSymbol(normalizeTickerInput(wlSymbol))}
-                  />
-                  <button type="button" className="btn btn-cyan btn-sm" onClick={handleAddWatchlist}>
-                    <Plus size={13} />
-                    Add
-                  </button>
-                </div>
-              </div>
-              {wlErr && <div className="notice">{wlErr}</div>}
-              {watchlistMsg ? (
-                <div className="notice notice-muted">{watchlistMsg}</div>
-              ) : !watchlist.length ? (
-                <div className="card"><p style={{ color: 'var(--ink-2)' }}>Your watchlist is empty. Add a symbol above.</p></div>
-              ) : (
-                <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-                  <table className="data-tbl">
-                    <thead><tr><th>Symbol</th><th>Added</th><th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
-                    <tbody>
-                      {watchlist.map((row) => (
-                        <tr key={row.id}>
-                          <td style={{ fontWeight: 600 }}>{row.symbol}</td>
-                          <td style={{ color: 'var(--ink-2)' }}>{row.added_at ? new Date(row.added_at).toLocaleString() : '—'}</td>
-                          <td style={{ textAlign: 'right', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { onTabChange('forecast'); void runForecast(row.symbol); }}>
-                              Forecast
-                            </button>
-                            <button type="button" className="btn btn-danger btn-sm" onClick={() => void handleRemoveWatchlist(row.symbol)}>
-                              Remove
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
+                {wlErr && <div className="notice">{wlErr}</div>}
+                {watchlistMsg ? (
+                  <div className="notice">{watchlistMsg}</div>
+                ) : !watchlist.length ? (
+                  <div className="card empty">
+                    <div className="empty-icon"><Bookmark size={22} /></div>
+                    <h3>Your watchlist is empty</h3>
+                    <p>Add a ticker above to start tracking it.</p>
+                  </div>
+                ) : (
+                  <div className="card card-flush">
+                    <table className="data-tbl">
+                      <thead><tr><th>Symbol</th><th>Added</th><th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
+                      <tbody>
+                        {watchlist.map((row) => (
+                          <tr key={row.id}>
+                            <td style={{ fontWeight: 600 }} className="mono">{row.symbol}</td>
+                            <td className="muted">{row.added_at ? new Date(row.added_at).toLocaleDateString() : '—'}</td>
+                            <td style={{ textAlign: 'right' }}>
+                              <div style={{ display: 'inline-flex', gap: 8 }}>
+                                <button type="button" className="btn btn-secondary btn-sm" onClick={() => { onTabChange('forecast'); void runForecast(row.symbol); }}>Forecast</button>
+                                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleRemoveWatchlist(row.symbol)} title="Remove"><Trash2 size={14} /></button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )
           )}
 
           {activeTab === 'history' && (
-            <div style={{ maxWidth: 880 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
-                <div>
-                  <h2 style={{ fontSize: 22, fontWeight: 600 }}>Forecast History</h2>
-                  <p style={{ fontSize: 13, color: 'var(--ink-2)' }}>Audit log of volatility runs executed while authenticated.</p>
+            !accessToken ? lockedState(<Clock size={22} />, 'Keep a history of your forecasts', 'Signed-in users get an automatic log of every forecast they run.') : (
+              <>
+                <div className="page-head">
+                  <p>Every forecast you’ve run while signed in.</p>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadHistory()}><RefreshCw size={14} /> Refresh</button>
                 </div>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void loadHistory()}>
-                  <RefreshCw size={13} />
-                  Refresh
-                </button>
-              </div>
-              {historyMsg ? (
-                <div className="notice notice-muted">{historyMsg}</div>
-              ) : !historyItems.length ? (
-                <div className="card"><p style={{ color: 'var(--ink-2)' }}>No saved forecasts yet. Run one from Forecast while signed in.</p></div>
-              ) : (
-                <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-                  <table className="data-tbl">
-                    <thead><tr><th>Run Time</th><th>Symbol</th><th>Horizon</th><th>Last Close</th><th>Naive 1d MAE</th></tr></thead>
-                    <tbody>
-                      {historyItems.map((row) => (
-                        <tr key={row.id}>
-                          <td style={{ color: 'var(--ink-2)' }}>{row.created_at ? new Date(row.created_at).toLocaleString() : '—'}</td>
-                          <td style={{ fontWeight: 600 }}>{row.symbol}</td>
-                          <td>{row.horizon}d</td>
-                          <td>{row.last_close != null ? `$${Number(row.last_close).toFixed(2)}` : '—'}</td>
-                          <td>{row.model_mae != null ? Number(row.model_mae).toFixed(3) : '—'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
+                {historyMsg ? (
+                  <div className="notice">{historyMsg}</div>
+                ) : !historyItems.length ? (
+                  <div className="card empty">
+                    <div className="empty-icon"><Clock size={22} /></div>
+                    <h3>No forecasts yet</h3>
+                    <p>Run a forecast and it will show up here.</p>
+                    <button type="button" className="btn btn-primary" onClick={() => onTabChange('forecast')}>Go to Forecast</button>
+                  </div>
+                ) : (
+                  <div className="card card-flush">
+                    <table className="data-tbl">
+                      <thead><tr><th>When</th><th>Symbol</th><th>Horizon</th><th>Last close</th><th></th></tr></thead>
+                      <tbody>
+                        {historyItems.map((row) => (
+                          <tr key={row.id}>
+                            <td className="muted">{row.created_at ? new Date(row.created_at).toLocaleString() : '—'}</td>
+                            <td style={{ fontWeight: 600 }} className="mono">{row.symbol}</td>
+                            <td>{row.horizon} days</td>
+                            <td className="num">{row.last_close != null ? fmtMoney(row.last_close) : '—'}</td>
+                            <td style={{ textAlign: 'right' }}>
+                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => { onTabChange('forecast'); void runForecast(row.symbol); }}>Run again</button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )
           )}
 
           {activeTab === 'account' && accessToken && profile && (
-            <div>
-              <div style={{ marginBottom: 18 }}>
-                <h2 style={{ fontSize: 22, fontWeight: 600 }}>Account</h2>
-                <p style={{ fontSize: 13, color: 'var(--ink-2)' }}>Manage your profile, password, session, and access tier.</p>
-              </div>
-
+            <>
+              {recoveryMode && <div className="notice notice-info">{recoveryBanner || 'Set a new password below.'}</div>}
               <div className="account-grid">
                 <div className="card">
-                  <div className="kpi-label">Identity &amp; Tier</div>
-                  <p style={{ fontFamily: 'var(--mono)', fontSize: 13, fontWeight: 500, marginBottom: 10 }}>
-                    {profile.email || profile.id}
-                  </p>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-                    <span className="badge badge-cyan">Tier · {profile.tier || 'free'}</span>
-                    <span className="badge">{profile.email_verified ? 'Email · verified' : 'Email · unverified'}</span>
-                    {!profile.email_verified && (
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={handleResendVerify}>
-                        Resend verification
-                      </button>
-                    )}
+                  <div className="card-head"><h3>Profile</h3><span className="badge badge-accent" style={{ textTransform: 'capitalize' }}>{tierLabel} plan</span></div>
+                  <div className="field">
+                    <label>Email</label>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span>{profile.email || profile.id}</span>
+                      {profile.email_verified
+                        ? <span className="badge badge-green">Verified</span>
+                        : <button type="button" className="link" onClick={handleResendVerify}>Resend verification</button>}
+                    </div>
                   </div>
-                  {verifyMsg && <div className="notice notice-muted">{verifyMsg}</div>}
-
+                  {verifyMsg && <div className="notice notice-info">{verifyMsg}</div>}
                   <div className="field">
                     <label htmlFor="accDisplayName">Display name</label>
-                    <input
-                      id="accDisplayName"
-                      className="input"
-                      type="text"
-                      maxLength={60}
-                      placeholder="Your name"
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                    />
+                    <input id="accDisplayName" className="input" type="text" maxLength={60} placeholder="Your name"
+                      value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
                   </div>
-                  {profileMsg && <div className="notice notice-muted">{profileMsg}</div>}
-                  <button type="button" className="btn btn-cyan btn-sm" onClick={handleSaveProfile}>Save profile</button>
+                  {profileMsg && <div className="notice notice-success">{profileMsg}</div>}
+                  <button type="button" className="btn btn-primary btn-sm" onClick={handleSaveProfile}>Save changes</button>
+                </div>
 
-                  <p style={{ marginTop: 16, fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)' }}>
-                    Issued: {sessionInfo.issuedAt ? new Date(sessionInfo.issuedAt).toLocaleString() : '—'} · Expires:{' '}
-                    {sessionInfo.expiresAt ? new Date(sessionInfo.expiresAt).toLocaleString() : '—'}
-                    {recoveryMode ? ' · Recovery session active' : ''}
-                  </p>
-                  <p style={{ marginTop: 6, fontSize: 12.5, color: 'var(--ink-2)' }}>
-                    Runs today: {profile.forecasts_today ?? 0} / {profile.limits?.forecasts_per_day ?? '—'} (reset:{' '}
-                    {profile.forecasts_today_reset || '—'}). Max horizon: {profile.limits?.max_horizon ?? '—'} trading days.
-                  </p>
-
-                  <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
-                    <button type="button" className="btn btn-danger btn-sm" onClick={() => void handleSignOut()}>
-                      <LogOut size={13} />
-                      Sign out
-                    </button>
-                    <button type="button" className="btn btn-danger btn-sm" onClick={() => void handleSignOut('global')}>
-                      Sign out all devices
-                    </button>
+                <div className="card">
+                  <div className="card-head"><h3>Usage</h3></div>
+                  <div className="label">Forecasts today</div>
+                  <div style={{ fontSize: 22, fontWeight: 600, marginTop: 4 }}>{runsUsed} <span className="subtle" style={{ fontSize: 14 }}>/ {runsMax || '—'}</span></div>
+                  <div className="meter"><div style={{ width: `${runsMax ? Math.min(100, (runsUsed / runsMax) * 100) : 0}%` }} /></div>
+                  <div style={{ marginTop: 16 }}>
+                    <div className="kv"><span>Max horizon</span><span>{profile.limits?.max_horizon ?? '—'} trading days</span></div>
+                    <div className="kv"><span>Resets</span><span>{profile.forecasts_today_reset || '—'}</span></div>
+                    <div className="kv"><span>Session expires</span><span>{sessionInfo.expiresAt ? new Date(sessionInfo.expiresAt).toLocaleString() : '—'}</span></div>
                   </div>
                 </div>
 
                 <div className="card">
-                  <div className="kpi-label">Security</div>
+                  <div className="card-head"><h3>Password</h3></div>
                   <div className="field">
                     <label htmlFor="accNewPassword">New password</label>
-                    <input
-                      id="accNewPassword"
-                      className="input"
-                      type="password"
-                      minLength={8}
-                      placeholder="Minimum 8 characters"
-                      value={pw1}
-                      onChange={(e) => setPw1(e.target.value)}
-                    />
+                    <input id="accNewPassword" className="input" type="password" minLength={8} placeholder="At least 8 characters"
+                      value={pw1} onChange={(e) => setPw1(e.target.value)} />
                   </div>
                   <div className="field">
                     <label htmlFor="accConfirmPassword">Confirm new password</label>
-                    <input
-                      id="accConfirmPassword"
-                      className="input"
-                      type="password"
-                      minLength={8}
-                      placeholder="Repeat password"
-                      value={pw2}
-                      onChange={(e) => setPw2(e.target.value)}
-                    />
+                    <input id="accConfirmPassword" className="input" type="password" minLength={8} placeholder="Repeat password"
+                      value={pw2} onChange={(e) => setPw2(e.target.value)} />
                   </div>
-                  {pwMsg && <div className="notice notice-muted">{pwMsg}</div>}
-                  <button type="button" className="btn btn-ghost btn-sm" disabled={pwBusy} onClick={handleChangePassword}>
-                    <Lock size={13} />
-                    {pwBusy ? 'Updating…' : 'Update password'}
+                  {pwMsg && <div className={`notice ${pwMsg === 'Password updated.' ? 'notice-success' : 'notice-info'}`}>{pwMsg}</div>}
+                  <button type="button" className="btn btn-secondary btn-sm" disabled={pwBusy} onClick={handleChangePassword}>
+                    <Lock size={14} /> {pwBusy ? 'Updating…' : 'Update password'}
                   </button>
+                </div>
+
+                <div className="card">
+                  <div className="card-head"><h3>Sessions</h3></div>
+                  <p className="muted" style={{ marginBottom: 16 }}>Sign out of this browser, or everywhere you’re signed in.</p>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleSignOut()}><LogOut size={14} /> Sign out</button>
+                    <button type="button" className="btn btn-danger btn-sm" onClick={() => void handleSignOut('global')}>Sign out all devices</button>
+                  </div>
                 </div>
               </div>
 
               {profile.tier === 'admin' && (
-                <div className="card" style={{ marginTop: 20, maxWidth: 900 }}>
+                <div className="card" style={{ marginTop: 16 }}>
                   <div className="card-head">
-                    <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                      <Shield size={14} color="#22d3ee" />
-                      Admin Controls
-                    </h3>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={loadAdminUsers}>Refresh users</button>
+                    <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Shield size={16} color="var(--accent)" /> Admin · user tiers</h3>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={loadAdminUsers}><RefreshCw size={14} /> Load users</button>
                   </div>
-                  {adminMsg && <div className="notice notice-muted">{adminMsg}</div>}
+                  {adminMsg && <div className="notice notice-info">{adminMsg}</div>}
                   {adminUsers.length > 0 && (
                     <table className="data-tbl">
-                      <thead><tr><th>Email</th><th>Tier</th><th>Action</th></tr></thead>
+                      <thead><tr><th>Email</th><th>Tier</th><th></th></tr></thead>
                       <tbody>
                         {adminUsers.map((u) => (
                           <tr key={u.id}>
                             <td>{u.email || u.id}</td>
                             <td>
-                              <select
-                                className="input"
-                                style={{ height: 30, fontSize: 12, padding: '0 8px' }}
+                              <select className="input" style={{ height: 32, width: 110, fontSize: 13 }}
                                 value={adminTiers[u.id] || u.tier || 'free'}
-                                onChange={(e) => setAdminTiers((prev) => ({ ...prev, [u.id]: e.target.value }))}
-                              >
+                                onChange={(e) => setAdminTiers((prev) => ({ ...prev, [u.id]: e.target.value }))}>
                                 <option value="free">free</option>
                                 <option value="pro">pro</option>
                                 <option value="admin">admin</option>
                               </select>
                             </td>
-                            <td>
-                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void saveUserTier(u.id)}>Save</button>
+                            <td style={{ textAlign: 'right' }}>
+                              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void saveUserTier(u.id)}>Save</button>
                             </td>
                           </tr>
                         ))}
@@ -893,31 +834,43 @@ export function WorkspaceView({
                   )}
                 </div>
               )}
-            </div>
+            </>
           )}
-        </main>
-
-        <aside className="ws-drawer">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="kpi-label" style={{ margin: 0, color: 'var(--cyan)' }}>Quant Assistant</span>
-            <span className="badge">Tool-calling</span>
-          </div>
-          <p style={{ fontSize: 12.5, color: 'var(--ink-2)' }}>
-            Ask about expected moves, volatility regimes, or calibrated ranges for any US ticker.
-          </p>
-          <textarea
-            className="chat-input"
-            placeholder="e.g. What is AAPL's 5-day 80% price range?"
-            value={chatInput}
-            onChange={(e) => setChatInput(e.target.value)}
-          />
-          <button type="button" className="btn btn-ghost btn-sm btn-full" onClick={handleChatSend}>
-            <MessageSquare size={13} />
-            Ask Assistant
-          </button>
-          {chatOutput && <div className="chat-out">{chatOutput}</div>}
-        </aside>
+        </div>
       </div>
+
+      {assistantOpen && (
+        <aside className="assistant">
+          <div className="assistant-head">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Sparkles size={16} color="var(--accent)" /> Assistant</span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAssistantOpen(false)} aria-label="Close assistant"><X size={16} /></button>
+          </div>
+          <div className="assistant-body">
+            {!chatMessages.length ? (
+              <>
+                <p className="muted">Ask about expected moves, volatility, or price ranges for any US ticker.</p>
+                <div className="suggestions">
+                  {SUGGESTIONS.map((q) => (
+                    <button key={q} type="button" className="suggestion" onClick={() => void handleChatSend(q)}>{q}</button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              chatMessages.map((m, i) => <div key={i} className={`msg ${m.role === 'user' ? 'msg-user' : 'msg-bot'}`}>{m.text}</div>)
+            )}
+            {chatBusy && <div className="msg msg-bot subtle">Thinking…</div>}
+          </div>
+          <form className="assistant-input" onSubmit={(e) => { e.preventDefault(); void handleChatSend(); }}>
+            <textarea
+              placeholder="Ask anything…"
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void handleChatSend(); } }}
+            />
+            <button type="submit" className="btn btn-primary" disabled={chatBusy || !chatInput.trim()} aria-label="Send"><Send size={15} /></button>
+          </form>
+        </aside>
+      )}
     </section>
   );
 }
