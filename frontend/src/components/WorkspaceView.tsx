@@ -28,6 +28,7 @@ import type {
   WorkspaceTab,
 } from '../types';
 import { ConeChart } from './ConeChart';
+import { Markdown } from './Markdown';
 
 interface WorkspaceViewProps {
   bootstrap: BootstrapResponse;
@@ -856,7 +857,11 @@ export function WorkspaceView({
                 </div>
               </>
             ) : (
-              chatMessages.map((m, i) => <div key={i} className={`msg ${m.role === 'user' ? 'msg-user' : 'msg-bot'}`}>{m.text}</div>)
+              chatMessages.map((m, i) => (
+                <div key={i} className={`msg ${m.role === 'user' ? 'msg-user' : 'msg-bot'}`}>
+                  {m.role === 'bot' ? <Markdown text={m.text} /> : m.text}
+                </div>
+              ))
             )}
             {chatBusy && <div className="msg msg-bot subtle">Thinking…</div>}
           </div>
