@@ -97,20 +97,27 @@ create table if not exists public.announcements (
 
 alter table public.profiles add column if not exists display_name text;
 
+-- All writes go through the FastAPI backend (service role, which bypasses RLS).
+-- Browser clients holding the anon key + a user JWT get read-only access to their own rows.
+-- Never add an UPDATE policy on profiles: it would let users change their own tier and quota.
 alter table public.profiles enable row level security;
 create policy "profiles_select_own" on public.profiles for select using (auth.uid() = id);
-create policy "profiles_update_own" on public.profiles for update using (auth.uid() = id);
 
 alter table public.watchlists enable row level security;
-create policy "watchlists_own" on public.watchlists for all using (auth.uid() = user_id);
+create policy "watchlists_select_own" on public.watchlists for select using (auth.uid() = user_id);
 
 alter table public.forecasts enable row level security;
-create policy "forecasts_own" on public.forecasts for all using (auth.uid() = user_id);
+create policy "forecasts_select_own" on public.forecasts for select using (auth.uid() = user_id);
 
 alter table public.chat_sessions enable row level security;
-create policy "chat_sessions_own" on public.chat_sessions for all using (auth.uid() = user_id);
+create policy "chat_sessions_select_own" on public.chat_sessions for select using (auth.uid() = user_id);
 
--- Service role bypasses RLS; anon/authenticated clients use policies above.
+-- No policies: deny all access except the service role.
+alter table public.alerts enable row level security;
+alter table public.portfolios enable row level security;
+alter table public.admin_settings enable row level security;
+alter table public.flagged_conversations enable row level security;
+alter table public.announcements enable row level security;
 
 create or replace function public.handle_new_user()
 returns trigger

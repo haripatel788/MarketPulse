@@ -349,11 +349,12 @@ if _env in ("production", "prod"):
     if _hosts:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=_hosts)
 
-_cors = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
+_cors_default = "" if _env in ("production", "prod") else "*"
+_cors = [o.strip() for o in os.getenv("CORS_ORIGINS", _cors_default).split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_cors if _cors != ["*"] else ["*"],
-    allow_credentials=True,
+    allow_origins=_cors,
+    allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
 )

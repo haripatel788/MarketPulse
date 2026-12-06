@@ -73,11 +73,12 @@ def _create_completion(client: Groq, primary_model: str, conv: list[dict[str, An
                 logger.warning("Groq model %s unavailable, trying fallback", candidate)
                 continue
             logger.exception("Groq chat completion failed")
-            raise HTTPException(status_code=502, detail=f"Chat provider error: {exc}") from exc
-    raise HTTPException(status_code=502, detail=f"Chat provider error: {last_exc}")
+            raise HTTPException(status_code=502, detail="The assistant is temporarily unavailable. Please try again.") from exc
+    logger.error("Groq chat completion failed: %s", last_exc)
+    raise HTTPException(status_code=502, detail="The assistant is temporarily unavailable. Please try again.")
 
 
-def run_chat_turn(messages: list[dict[str, Any]]) -> str:
+def run_chat_turn(messages: list[dict[str, Any]], max_horizon: int = 7) -> str:
     api_key = os.getenv("GROQ_API_KEY")
     if not api_key:
         return "Chat is unavailable: set GROQ_API_KEY on the server."
@@ -117,7 +118,7 @@ def run_chat_turn(messages: list[dict[str, Any]]) -> str:
                 try:
                     args = json.loads(tc.function.arguments or "{}")
                     sym = str(args.get("symbol", "")).strip()
-                    hz = int(args.get("horizon_days", 7))
+                    hz = min(max(1, int(args.get("horizon_days", 7))), max_horizon)
                     out = run_forecast_via_tool(sym, hz)
                     conv.append(
                         {
@@ -132,7 +133,7 @@ def run_chat_turn(messages: list[dict[str, Any]]) -> str:
                         {
                             "role": "tool",
                             "tool_call_id": tc.id,
-                            "content": json.dumps({"error": str(exc)}),
+                            "content": json.dumps({"error": exc.detail if isinstance(exc, HTTPException) else "forecast failed"}),
                         }
                     )
             continue

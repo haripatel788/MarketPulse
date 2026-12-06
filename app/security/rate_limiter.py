@@ -1,4 +1,5 @@
 import hashlib
+import os
 import time
 from collections import defaultdict
 from threading import Lock
@@ -6,6 +7,32 @@ from threading import Lock
 from fastapi import HTTPException, Request
 
 from app.security.audit import AuditEvent, audit_log
+
+
+def _trusted_proxy_hops() -> int:
+    raw = os.getenv("TRUSTED_PROXY_HOPS")
+    if raw is None:
+        return 1 if (os.getenv("ENVIRONMENT") or "").lower() in ("production", "prod") else 0
+    try:
+        return max(0, int(raw))
+    except ValueError:
+        return 0
+
+
+def client_ip(request: Request) -> str:
+    """Client IP for rate limiting.
+
+    X-Forwarded-For is client-controlled except for the entries appended by our own
+    proxies, so only the Nth entry from the right (N = TRUSTED_PROXY_HOPS) is trusted.
+    """
+    direct = request.client.host if request.client else "unknown"
+    hops = _trusted_proxy_hops()
+    if hops == 0:
+        return direct
+    parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+    if len(parts) < hops:
+        return direct
+    return parts[-hops]
 
 
 class RateLimiter:
@@ -17,12 +44,7 @@ class RateLimiter:
 
     @staticmethod
     def _client_key(request: Request) -> str:
-        forwarded = request.headers.get("x-forwarded-for", "")
-        if forwarded:
-            ip = forwarded.split(",")[0].strip()
-        else:
-            ip = request.client.host if request.client else "unknown"
-        return hashlib.sha256((ip or "unknown").encode()).hexdigest()[:16]
+        return hashlib.sha256(client_ip(request).encode()).hexdigest()[:16]
 
     def check(self, request: Request, scope: str, max_calls: int, window_seconds: int) -> None:
         key = f"{scope}:{self._client_key(request)}"

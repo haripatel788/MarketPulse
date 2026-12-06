@@ -8,19 +8,19 @@ from app.auth import get_optional_user
 from app.chat_service import run_chat_turn
 from app.security.audit import AuditEvent, audit_log
 from app.security.rate_limiter import enforce_chat_limits
-from app.security.sanitizer import sanitize_chat_message
-from app.tiers import effective_tier
+from app.security.sanitizer import sanitize_chat_message, sanitize_string
+from app.tiers import TIER_LIMITS, effective_tier
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
 
 class ChatMessage(BaseModel):
-    role: str = Field(pattern="^(user|assistant|system)$")
-    content: str
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(max_length=4000)
 
 
 class ChatRequest(BaseModel):
-    messages: list[ChatMessage] = Field(min_length=1, max_length=40)
+    messages: list[ChatMessage] = Field(min_length=1, max_length=20)
 
 
 @router.post("")
@@ -42,7 +42,7 @@ def chat_endpoint(
         if m.role == "user":
             normalized.append({"role": "user", "content": sanitize_chat_message(m.content)})
         else:
-            normalized.append({"role": m.role, "content": (m.content or "")[:8000]})
+            normalized.append({"role": "assistant", "content": sanitize_string(m.content or "", 4000)})
 
     audit_log(
         AuditEvent.CHAT_MESSAGE,
@@ -50,5 +50,5 @@ def chat_endpoint(
         user_id=(user or {}).get("id"),
         details={"tier": tier},
     )
-    reply = run_chat_turn(normalized)
+    reply = run_chat_turn(normalized, max_horizon=TIER_LIMITS[tier]['max_horizon'])
     return {"reply": reply}
