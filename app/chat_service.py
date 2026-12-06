@@ -45,6 +45,38 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 
+FALLBACK_CHAT_MODELS = [
+    "llama-3.1-8b-instant",
+    "openai/gpt-oss-120b",
+    "qwen/qwen3-32b",
+]
+
+
+def _create_completion(client: Groq, primary_model: str, conv: list[dict[str, Any]]):
+    candidates = [primary_model] + [m for m in FALLBACK_CHAT_MODELS if m != primary_model]
+    last_exc: Exception | None = None
+    for idx, candidate in enumerate(candidates):
+        try:
+            return client.chat.completions.create(
+                model=candidate,
+                messages=conv,
+                tools=TOOLS,
+                tool_choice="auto",
+                temperature=0.25,
+                max_tokens=1200,
+            )
+        except Exception as exc:
+            last_exc = exc
+            err_text = str(exc)
+            is_model_err = "model_not_found" in err_text or "does not exist" in err_text
+            if is_model_err and idx + 1 < len(candidates):
+                logger.warning("Groq model %s unavailable, trying fallback", candidate)
+                continue
+            logger.exception("Groq chat completion failed")
+            raise HTTPException(status_code=502, detail=f"Chat provider error: {exc}") from exc
+    raise HTTPException(status_code=502, detail=f"Chat provider error: {last_exc}")
+
+
 def run_chat_turn(messages: list[dict[str, Any]]) -> str:
     api_key = os.getenv("GROQ_API_KEY")
     if not api_key:
@@ -55,18 +87,7 @@ def run_chat_turn(messages: list[dict[str, Any]]) -> str:
     conv: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}] + list(messages)
 
     for _ in range(6):
-        try:
-            resp = client.chat.completions.create(
-                model=model,
-                messages=conv,
-                tools=TOOLS,
-                tool_choice="auto",
-                temperature=0.25,
-                max_tokens=1200,
-            )
-        except Exception as exc:
-            logger.exception("Groq chat completion failed")
-            raise HTTPException(status_code=502, detail=f"Chat provider error: {exc}") from exc
+        resp = _create_completion(client, model, conv)
         choice = resp.choices[0]
         msg = choice.message
         if getattr(msg, "tool_calls", None):

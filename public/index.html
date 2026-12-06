@@ -1490,6 +1490,10 @@
     document.querySelectorAll('.app-tab-main').forEach((p) => {
       p.classList.toggle('active', p.getAttribute('data-panel') === tab);
     });
+    if (tab !== 'account' && !recoveryMode) {
+      const pwMsg = document.getElementById('accPwMsg');
+      if (pwMsg) pwMsg.style.display = 'none';
+    }
     if (tab === 'watchlist') loadWatchlist();
     if (tab === 'history') loadHistory();
     if (tab === 'account') renderAccountPanel();
@@ -2073,12 +2077,17 @@
       supa.auth.onAuthStateChange((event, session) => {
         accessToken = session?.access_token ?? null;
         sessionInfo = toSessionInfo(session);
-        recoveryMode = event === 'PASSWORD_RECOVERY';
-        if (recoveryMode) {
+        if (event === 'PASSWORD_RECOVERY') {
+          recoveryMode = true;
+          if (window.location.hash && window.location.hash.includes('type=recovery')) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
           switchTab('account');
           const msg = document.getElementById('accPwMsg');
           msg.textContent = 'Recovery link verified. Set your new password below.';
           msg.style.display = 'block';
+        } else if (event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
+          recoveryMode = false;
         }
         refreshProfile();
         if (currentTab === 'watchlist') loadWatchlist();
