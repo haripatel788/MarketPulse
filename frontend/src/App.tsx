@@ -4,7 +4,10 @@ import { apiFetch } from './api';
 import { AuthView } from './components/AuthView';
 import { LandingView } from './components/LandingView';
 import { WorkspaceView } from './components/WorkspaceView';
+import { irisTransition } from './motion';
+import { useTheme } from './theme';
 import {
+  TRANSITION_LEAVE_MS,
   TRANSITION_MS,
   TRANSITION_SWAP_MS,
   TransitionOverlay,
@@ -43,6 +46,7 @@ export function App() {
   const [tab, setTab] = useState<WorkspaceTab>('forecast');
   const [transition, setTransition] = useState<TransitionState | null>(null);
   const timers = useRef<number[]>([]);
+  const { pref: themePref, resolved: theme, setTheme } = useTheme();
 
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
 
@@ -57,11 +61,21 @@ export function App() {
       return;
     }
     timers.current.forEach((t) => window.clearTimeout(t));
-    setTransition({ kind, name, key: Date.now() });
+    const key = Date.now();
+    setTransition({ kind, name, key });
     timers.current = [
       window.setTimeout(apply, TRANSITION_SWAP_MS),
+      window.setTimeout(() => setTransition({ kind, name, key, leaving: true }), TRANSITION_LEAVE_MS),
       window.setTimeout(() => setTransition(null), TRANSITION_MS),
     ];
+  }, []);
+
+  const iris = useCallback((nextView: AppView, nextTab: WorkspaceTab | null, origin: { x: number; y: number }) => {
+    irisTransition(() => {
+      setView(nextView);
+      if (nextTab) setTab(nextTab);
+      window.scrollTo({ top: 0 });
+    }, origin.x, origin.y);
   }, []);
 
   const handleUnauthorized = useCallback(() => {
@@ -172,7 +186,9 @@ export function App() {
     screen = (
       <LandingView
         isAuthenticated={!!accessToken}
-        onOpenApp={() => go('app', 'forecast', 'terminal')}
+        onOpenApp={(origin) => iris('app', 'forecast', origin)}
+        theme={theme}
+        onTheme={setTheme}
         onOpenAuth={(mode) => {
           if (accessToken) go('app', 'account');
           else {
@@ -190,7 +206,9 @@ export function App() {
         bootstrap={bootstrap}
         supa={supa}
         onBackLanding={() => go('landing', null)}
-        onContinueGuest={() => go('app', 'forecast', 'guest')}
+        onContinueGuest={(origin) => iris('app', 'forecast', origin)}
+        theme={theme}
+        onTheme={setTheme}
         onAuthenticated={(kind, email) => go('app', 'forecast', kind, email ? email.split('@')[0] : null)}
       />
     );
@@ -207,6 +225,9 @@ export function App() {
         activeTab={tab}
         onTabChange={handleTabChange}
         onOpenLanding={() => go('landing', null)}
+        themePref={themePref}
+        theme={theme}
+        onTheme={setTheme}
         onOpenAuth={(mode) => {
           setAuthMode(mode);
           go('auth', null);

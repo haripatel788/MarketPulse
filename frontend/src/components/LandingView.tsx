@@ -1,108 +1,120 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowRight, BarChart3, Bookmark, Github, MessageSquare, ShieldCheck } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, ArrowUpRight, Github } from 'lucide-react';
 import type { AuthMode } from '../types';
+import type { ThemePref } from '../theme';
+import { CountUp, useInView, useReveal, useScrollProgress } from '../motion';
+import { ConeScene, type ConeHover } from './ConeScene';
+import { BrandMark, SplitWords, ThemeToggle } from './ui';
+
+export type Origin = { x: number; y: number };
 
 interface LandingViewProps {
-  onOpenApp: () => void;
+  onOpenApp: (origin: Origin) => void;
   onOpenAuth: (mode: AuthMode) => void;
   isAuthenticated: boolean;
+  theme: 'dark' | 'light';
+  onTheme: (p: ThemePref, origin: Origin) => void;
 }
 
-type RegimeKey = 'calm' | 'normal' | 'shock';
-
-const REGIMES: Record<RegimeKey, { label: string; dailyVol: number }> = {
-  calm: { label: 'Calm', dailyVol: 0.011 },
-  normal: { label: 'Normal', dailyVol: 0.017 },
-  shock: { label: 'Volatile', dailyVol: 0.031 },
-};
-
-const FEATURES = [
-  {
-    icon: BarChart3,
-    title: 'Calibrated price ranges',
-    body: 'See where a stock is likely to trade over the next 1–30 trading days, with 80% and 95% ranges that held up on 474 S&P 500 stocks it was never trained on.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'No directional hype',
-    body: 'We tested ML models and LLM news sentiment on price direction. Neither beat “tomorrow = today”. So MarketPulse only forecasts what is actually forecastable: volatility.',
-  },
-  {
-    icon: Bookmark,
-    title: 'Watchlists & history',
-    body: 'Save the tickers you care about and keep an audit log of every forecast you run, synced to your account.',
-  },
-  {
-    icon: MessageSquare,
-    title: 'Grounded AI assistant',
-    body: 'Ask questions in plain English. The assistant calls the same forecast engine, so answers come from real numbers rather than guesses.',
-  },
+const TAPE = [
+  ['SPY', '±0.9%'], ['AAPL', '±1.4%'], ['NVDA', '±3.1%'], ['MSFT', '±1.2%'], ['TSLA', '±3.8%'], ['QQQ', '±1.1%'],
+  ['AMZN', '±1.8%'], ['META', '±2.2%'], ['JPM', '±1.3%'], ['AMD', '±3.0%'], ['GOOGL', '±1.6%'], ['NFLX', '±2.4%'],
 ];
 
 const STEPS = [
-  { title: 'Pick a ticker', body: 'Any US stock or ETF, from AAPL to SPY.' },
-  { title: 'Choose a horizon', body: 'From 1 to 30 trading days, depending on your plan.' },
-  { title: 'Read the cone', body: 'Daily 80% and 95% ranges, charted and tabulated.' },
+  { n: '01', title: 'Ten years of daily bars', body: 'Every forecast starts from a decade of daily open, high, low and close prices for the stock you pick. Stale zero-volume prints are thrown out.' },
+  { n: '02', title: 'Measure how it actually moves', body: 'Daily variance combines the overnight gap with the intraday range, then a HAR(1, 5, 22) model learns how this stock’s day, week and month of volatility feed tomorrow’s.' },
+  { n: '03', title: 'Project an honest range', body: 'Variance becomes a price cone that widens with time. Its 80% and 95% edges are scaled by quantiles frozen on data the model never saw.' },
 ];
 
-export function LandingView({ onOpenApp, onOpenAuth, isAuthenticated }: LandingViewProps) {
-  const [scrolled, setScrolled] = useState(false);
-  const [regime, setRegime] = useState<RegimeKey>('normal');
-  const [simDays, setSimDays] = useState(14);
+const SECTIONS = ['how', 'proof', 'product', 'about'] as const;
+const SECTION_LABEL: Record<(typeof SECTIONS)[number], string> = { how: 'How it works', proof: 'Proof', product: 'Product', about: 'About' };
+
+function spotlight(e: React.MouseEvent<HTMLElement>) {
+  const r = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`);
+  e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`);
+}
+
+const originOf = (e: React.MouseEvent) => ({ x: e.clientX, y: e.clientY });
+
+export function LandingView({ onOpenApp, onOpenAuth, isAuthenticated, theme, onTheme }: LandingViewProps) {
+  const rootRef = useRef<HTMLElement | null>(null);
+  const storyRef = useRef<HTMLElement | null>(null);
+  const finalRef = useRef<HTMLElement | null>(null);
+  const linksRef = useRef<HTMLDivElement | null>(null);
+  const [scrollY, setScrollY] = useState(0);
+  const [docPct, setDocPct] = useState(0);
+  const [active, setActive] = useState<string | null>(null);
+  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+  const [hover, setHover] = useState<ConeHover | null>(null);
+  const [proofRef, proofIn] = useInView<HTMLDivElement>(0.35);
+  const story = useScrollProgress(storyRef);
+  const finalP = useScrollProgress(finalRef);
+
+  useReveal(rootRef);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        setScrollY(window.scrollY);
+        setDocPct(max > 0 ? window.scrollY / max : 0);
+      });
+    };
+    onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     const obs = new IntersectionObserver(
-      (entries) => entries.forEach((e) => e.isIntersecting && e.target.classList.add('in')),
-      { threshold: 0.12 },
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) setActive(e.target.id); }),
+      { rootMargin: '-45% 0px -50% 0px' },
     );
-    document.querySelectorAll('.reveal').forEach((el) => obs.observe(el));
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      obs.disconnect();
-    };
+    SECTIONS.forEach((id) => { const el = document.getElementById(id); if (el) obs.observe(el); });
+    return () => { window.removeEventListener('scroll', onScroll); obs.disconnect(); cancelAnimationFrame(raf); };
   }, []);
 
-  const sim = useMemo(() => {
-    const base = 100;
-    const sigma = REGIMES[regime].dailyVol;
-    const pts = Array.from({ length: simDays + 1 }, (_, d) => {
-      const s = sigma * Math.sqrt(d);
-      return { d, hi95: base * Math.exp(1.96 * s), hi80: base * Math.exp(1.28 * s), lo80: base * Math.exp(-1.28 * s), lo95: base * Math.exp(-1.96 * s) };
-    });
-    const maxV = Math.max(...pts.map((p) => p.hi95), 115);
-    const minV = Math.min(...pts.map((p) => p.lo95), 85);
-    const px = (d: number) => 12 + (d / Math.max(1, simDays)) * 300;
-    const py = (v: number) => 10 + (1 - (v - minV) / (maxV - minV)) * 170;
-    const poly = (hi: 'hi95' | 'hi80', lo: 'lo95' | 'lo80') =>
-      [...pts.map((p) => `${px(p.d)},${py(p[hi])}`), ...[...pts].reverse().map((p) => `${px(p.d)},${py(p[lo])}`)].join(' ');
-    const last = pts[pts.length - 1];
-    return {
-      poly95: poly('hi95', 'lo95'),
-      poly80: poly('hi80', 'lo80'),
-      centerY: py(base),
-      end80: (((last.hi80 - base) / base) * 100).toFixed(1),
-      end95: (((last.hi95 - base) / base) * 100).toFixed(1),
-    };
-  }, [regime, simDays]);
+  useEffect(() => {
+    const wrap = linksRef.current;
+    const a = wrap?.querySelector<HTMLAnchorElement>(`a[href="#${active}"]`);
+    if (!wrap || !a || scrollY < 200) { setPill(null); return; }
+    setPill({ left: a.offsetLeft, width: a.offsetWidth });
+  }, [active, scrollY]);
+
+  const tilt = Math.max(0, 1 - scrollY / 520);
+  const stepIdx = Math.min(2, Math.floor(story * 3 * 0.999));
+  const stepLocal = (i: number) => Math.min(1, Math.max(0, story * 3 - i));
+  const histFrac = Math.min(1, stepLocal(0) * 1.15);
+  const volFrac = stepIdx === 1 ? Math.min(1, stepLocal(1) * 2.5) : stepIdx > 1 ? Math.max(0, 1 - stepLocal(2) * 3) : 0;
+  const coneFrac = stepIdx < 2 ? 0 : Math.max(0.02, stepLocal(2));
+  const storyDays = Math.max(1, Math.round(coneFrac * 30));
+
+  const ctaPrimary = (label: string) => (
+    <button type="button" className="btn btn-primary btn-lg" onClick={(e) => onOpenApp(originOf(e))}>
+      {label} <ArrowRight size={16} className="arrow" />
+    </button>
+  );
 
   return (
-    <section className="view">
-      <header className={`lp-nav${scrolled ? ' scrolled' : ''}`}>
+    <section className="view lp" ref={rootRef}>
+      <div className="lp-progress" style={{ transform: `scaleX(${docPct})` }} />
+
+      <header className={`lp-nav${scrollY > 12 ? ' scrolled' : ''}`}>
         <button type="button" className="brand" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-          <span className="brand-mark"><Activity size={16} /></span>
-          MarketPulse
+          <BrandMark /> MarketPulse
         </button>
-        <nav className="lp-nav-links">
-          <a className="btn btn-ghost btn-sm" href="#features">Features</a>
-          <a className="btn btn-ghost btn-sm" href="#how">How it works</a>
-          <a className="btn btn-ghost btn-sm" href="#about">About</a>
+        <nav className="lp-nav-links" ref={linksRef}>
+          <span className="lp-nav-pill" style={pill ? { left: pill.left, width: pill.width, opacity: 1 } : { opacity: 0 }} />
+          {SECTIONS.map((id) => (
+            <a key={id} href={`#${id}`} className={active === id && scrollY > 200 ? 'active' : ''}>{SECTION_LABEL[id]}</a>
+          ))}
         </nav>
         <div className="lp-nav-actions">
+          <ThemeToggle resolved={theme} onChange={onTheme} />
           {isAuthenticated ? (
-            <button type="button" className="btn btn-primary btn-sm" onClick={onOpenApp}>
-              Go to terminal <ArrowRight size={14} />
+            <button type="button" className="btn btn-primary btn-sm" onClick={(e) => onOpenApp(originOf(e))}>
+              Open terminal <ArrowRight size={14} className="arrow" />
             </button>
           ) : (
             <>
@@ -113,137 +125,195 @@ export function LandingView({ onOpenApp, onOpenAuth, isAuthenticated }: LandingV
         </div>
       </header>
 
-      <main className="lp-wrap">
-        <section className="lp-hero">
-          <div>
-            <span className="badge badge-accent lp-eyebrow"><span className="dot" /> Validated on 474 S&amp;P 500 stocks</span>
-            <h1 className="lp-h1">Know the <span>range</span>,<br />not just the hype.</h1>
-            <p className="lp-sub">
-              MarketPulse forecasts how far a stock is likely to move, with calibrated 80% and 95% price ranges for the next 1 to 30 trading days.
-            </p>
-            <div className="lp-cta">
-              <button type="button" className="btn btn-primary btn-lg" onClick={onOpenApp}>
-                Open the terminal <ArrowRight size={16} />
-              </button>
-              {!isAuthenticated && (
-                <button type="button" className="btn btn-secondary btn-lg" onClick={() => onOpenAuth('signup')}>
-                  Create free account
-                </button>
-              )}
-            </div>
-            <div className="lp-stats">
-              <div><strong>81.6%</strong><span>80% range hit rate</span></div>
-              <div><strong>86%</strong><span>of stocks beat EWMA</span></div>
-              <div><strong>1–30</strong><span>day horizons</span></div>
-            </div>
-          </div>
-
-          <div className="card sim-card">
-            <div className="sim-head">
-              <div>
-                <div style={{ fontWeight: 600 }}>Try it: a {simDays}-day price cone</div>
-                <div className="label">Starting price $100</div>
-              </div>
-              <div className="seg">
-                {(Object.keys(REGIMES) as RegimeKey[]).map((k) => (
-                  <button key={k} type="button" className={regime === k ? 'active' : ''} onClick={() => setRegime(k)}>
-                    {REGIMES[k].label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <svg viewBox="0 0 400 190" style={{ width: '100%', height: 'auto', display: 'block' }}>
-              {[40, 95, 150].map((y) => <line key={y} x1="12" x2="312" y1={y} y2={y} stroke="#eef0f3" />)}
-              <polygon points={sim.poly95} fill="#e0e7ff" style={{ transition: 'all 0.3s' }} />
-              <polygon points={sim.poly80} fill="#a5b4fc" fillOpacity="0.7" />
-              <line x1="12" x2="312" y1={sim.centerY} y2={sim.centerY} stroke="#4f46e5" strokeDasharray="4 4" strokeWidth="1.2" />
-              <circle cx="12" cy={sim.centerY} r="4.5" fill="#4f46e5" />
-              <text x="322" y={sim.centerY - 34} fontSize="11" fill="#94a3b8" fontFamily="Inter">95% ±{sim.end95}%</text>
-              <text x="322" y={sim.centerY - 14} fontSize="11" fill="#4f46e5" fontWeight="600" fontFamily="Inter">80% ±{sim.end80}%</text>
-              <text x="322" y={sim.centerY + 4} fontSize="11" fill="#0f172a" fontFamily="Inter">$100</text>
-            </svg>
-            <div className="sim-legend">
-              <span><i className="swatch" style={{ background: '#a5b4fc' }} />80% range</span>
-              <span><i className="swatch" style={{ background: '#e0e7ff' }} />95% range</span>
-            </div>
-            <div className="sim-foot">
-              <label htmlFor="lpSim">Horizon</label>
-              <input id="lpSim" type="range" min={1} max={30} value={simDays} onChange={(e) => setSimDays(parseInt(e.target.value, 10))} />
-              <strong className="mono" style={{ color: 'var(--ink)', minWidth: 32 }}>{simDays}d</strong>
-            </div>
-          </div>
-        </section>
-
-        <section className="lp-section" id="features">
-          <div className="lp-section-head reveal">
-            <span className="badge badge-accent">Features</span>
-            <h2>Built around what actually holds up.</h2>
-            <p>Every number in MarketPulse is backed by out-of-sample testing, not marketing.</p>
-          </div>
-          <div className="feature-grid">
-            {FEATURES.map(({ icon: Icon, title, body }) => (
-              <article key={title} className="card feature reveal">
-                <div className="feature-icon"><Icon size={18} /></div>
-                <h3>{title}</h3>
-                <p>{body}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section className="lp-section" id="how">
-          <div className="lp-section-head reveal">
-            <span className="badge badge-accent">How it works</span>
-            <h2>From ticker to forecast in seconds.</h2>
-            <p>Under the hood: a per-stock HAR(1, 5, 22) model on 10 years of daily bars, scaled by frozen empirical quantiles.</p>
-          </div>
-          <div className="steps">
-            {STEPS.map((s, i) => (
-              <div key={s.title} className="card reveal">
-                <div className="step-num">STEP {i + 1}</div>
-                <h3 style={{ fontSize: 16, marginBottom: 6 }}>{s.title}</h3>
-                <p className="muted">{s.body}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="lp-section" id="about">
-          <div className="card founder reveal">
-            <div>
-              <div className="avatar">HP</div>
-              <div style={{ fontWeight: 600, fontSize: 17 }}>Hari Patel</div>
-              <div className="label" style={{ marginBottom: 16 }}>Creator of MarketPulse</div>
-              <a className="btn btn-secondary btn-sm" href="https://github.com/haripatel788/MarketPulse" target="_blank" rel="noopener noreferrer">
-                <Github size={14} /> View on GitHub
-              </a>
-            </div>
-            <div className="founder-copy">
-              <p>
-                MarketPulse started as an experiment: could machine learning or LLM news sentiment beat a random walk on next-day stock direction? After pre-registered benchmarks across 474+ S&amp;P 500 stocks showed direction was noise, I rebuilt the engine around what is genuinely forecastable: volatility.
-              </p>
-              <p>
-                Every range you see is fit per stock on historical variance and scaled by out-of-sample quantiles, so you get honest risk bounds instead of guesses.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="cta-band reveal">
-          <h2>See the range for any stock.</h2>
-          <p>No account needed to start. Sign up when you want more.</p>
-          <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-primary btn-lg" onClick={onOpenApp}>Open the terminal <ArrowRight size={16} /></button>
+      <div className="lp-wrap">
+        <section className="hero">
+          <div className="hero-tag"><span className="badge badge-accent">New</span> Calibrated on 474 S&amp;P 500 stocks it never trained on</div>
+          <h1>
+            <SplitWords text="Stop guessing where" />
+            <br />
+            <span className="soft"><SplitWords text="stocks go. Know how far." offset={3} /></span>
+          </h1>
+          <p className="hero-sub">MarketPulse turns ten years of price history into an honest 80% and 95% range for the next 1 to 30 trading days.</p>
+          <div className="hero-cta">
+            {ctaPrimary('Open the terminal')}
             {!isAuthenticated && (
               <button type="button" className="btn btn-secondary btn-lg" onClick={() => onOpenAuth('signup')}>Create free account</button>
             )}
           </div>
+
+          <div className="hero-stage">
+            <div
+              className="hero-chart"
+              style={{ transform: `rotateX(${tilt * 22}deg) scale(${0.9 + (1 - tilt) * 0.1}) translateY(${tilt * 10}px)`, opacity: 0.35 + (1 - tilt * 0.65) }}
+            >
+              <div className="hero-chart-bar">
+                <span><span className="sym">AAPL</span> <span className="subtle">· 30-day cone</span></span>
+                <span className="badge"><span className="dot live" style={{ color: 'var(--green)' }} /> Live model</span>
+              </div>
+              <div className="hero-chart-body">
+                <div className="hero-readout">
+                  {hover ? (
+                    <div key={hover.day}>
+                      <div className="big">${(hover.lo80 * 2.3).toFixed(2)} – ${(hover.hi80 * 2.3).toFixed(2)}</div>
+                      <div className="small">80% range in {hover.day} trading day{hover.day > 1 ? 's' : ''} · typical move ±{hover.move.toFixed(1)}%</div>
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="big idle">Hover the cone</div>
+                      <div className="small">to see the range for any day</div>
+                    </div>
+                  )}
+                </div>
+                <ConeScene animateIn interactive onHover={setHover} dailyVol={0.016} />
+              </div>
+            </div>
+          </div>
         </section>
-      </main>
+      </div>
+
+      <div className="marquee" aria-hidden="true">
+        <div className="marquee-track">
+          {[...TAPE, ...TAPE].map(([s, m], i) => (
+            <span className="marquee-item" key={i}><b>{s}</b> 1-day move {m}</span>
+          ))}
+        </div>
+      </div>
+
+      <section className="story" id="how" ref={storyRef} style={{ height: '320vh' }}>
+        <div className="lp-wrap story-sticky">
+          <div>
+            <div className="section-head" style={{ marginBottom: 32 }}>
+              <h2 data-reveal>From raw prices to a range you can trust.</h2>
+            </div>
+            <div className="story-steps">
+              {STEPS.map((s, i) => (
+                <div key={s.n} className={`story-step${stepIdx === i ? ' active' : ''}`} style={{ '--fill': `${stepLocal(i) * 100}%` } as React.CSSProperties}>
+                  <div className="n">{s.n}</div>
+                  <h3>{s.title}</h3>
+                  <p>{s.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="story-visual" data-reveal="scale">
+            <div className="story-visual-head">
+              <span>{['Loading price history', 'Estimating volatility', 'Projecting the cone'][stepIdx]}</span>
+              <strong>{stepIdx < 2 ? `${Math.round(histFrac * 2520)} bars` : `+${storyDays}d`}</strong>
+            </div>
+            <ConeScene histFrac={histFrac} volFrac={volFrac} coneFrac={coneFrac} seed={21} dailyVol={0.019} />
+          </div>
+        </div>
+      </section>
+
+      <section className="section" id="proof">
+        <div className="lp-wrap">
+          <div className="section-head">
+            <h2 data-reveal>Tested where it counts: out of sample.</h2>
+            <p data-reveal style={{ '--i': 1 } as React.CSSProperties}>A good 80% range should contain the real price about 80% of the time. On 474 stocks the model never saw, it did.</p>
+          </div>
+          <div className="proof" ref={proofRef}>
+            <div data-reveal style={{ '--i': 0 } as React.CSSProperties}>
+              <div className="big"><CountUp to={81.6} decimals={1} suffix="%" start={proofIn} /></div>
+              <div className="lbl">of real prices landed inside the 80% range</div>
+              <div className="calib"><div className="calib-fill" style={{ width: proofIn ? '81.6%' : 0 }} /><div className="calib-target" data-label="target 80" style={{ left: '80%' }} /></div>
+            </div>
+            <div data-reveal style={{ '--i': 1 } as React.CSSProperties}>
+              <div className="big"><CountUp to={95.8} decimals={1} suffix="%" start={proofIn} /></div>
+              <div className="lbl">landed inside the 95% range</div>
+              <div className="calib"><div className="calib-fill" style={{ width: proofIn ? '95.8%' : 0 }} /><div className="calib-target" data-label="target 95" style={{ left: '95%' }} /></div>
+            </div>
+            <div data-reveal style={{ '--i': 2 } as React.CSSProperties}>
+              <div className="big"><CountUp to={86} suffix="%" start={proofIn} /></div>
+              <div className="lbl">of stocks forecast better than the standard EWMA baseline (p &lt; 0.005)</div>
+              <div className="calib"><div className="calib-fill" style={{ width: proofIn ? '86%' : 0 }} /></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="section" id="product" style={{ paddingTop: 40 }}>
+        <div className="lp-wrap">
+          <div className="section-head">
+            <h2 data-reveal>Everything around the forecast, too.</h2>
+          </div>
+          <div className="bento">
+            <article className="tile t-span-4" data-reveal onMouseMove={spotlight}>
+              <h3>Watchlists that show risk at a glance</h3>
+              <p>Save tickers and compare how wide each one’s range is before you open a single chart.</p>
+              <div className="tile-art mini-rows">
+                {[['SPY', '44%', '42%', '±0.9%'], ['NVDA', '18%', '16%', '±3.1%'], ['AAPL', '36%', '34%', '±1.4%']].map(([s, l, r, m]) => (
+                  <div className="mini-row" key={s}>
+                    <b>{s}</b>
+                    <div className="mini-bar"><span style={{ '--l': l, '--r': r } as React.CSSProperties} /></div>
+                    <span className="subtle" style={{ textAlign: 'right' }}>{m}</span>
+                  </div>
+                ))}
+              </div>
+            </article>
+            <article className="tile t-span-2" data-reveal style={{ '--i': 1 } as React.CSSProperties} onMouseMove={spotlight}>
+              <h3>Ask in plain English</h3>
+              <p>The assistant calls the same model, so answers come with real numbers.</p>
+              <div className="tile-art chat-demo">
+                <div className="bubble me">NVDA’s 5-day range?</div>
+                <div className="bubble ai"><span className="typing"><i /><i /><i /></span></div>
+              </div>
+            </article>
+            <article className="tile t-span-3" data-reveal onMouseMove={spotlight}>
+              <h3>1 to 30 trading days</h3>
+              <p>Ranges widen the further out you look, exactly as much as the data says they should.</p>
+              <div className="tile-art horizon-demo">
+                {Array.from({ length: 30 }, (_, i) => <span key={i} style={{ '--h': 18 + Math.sqrt(i + 1) * 15, '--i': i } as React.CSSProperties} />)}
+              </div>
+            </article>
+            <article className="tile t-span-3" data-reveal style={{ '--i': 1 } as React.CSSProperties} onMouseMove={spotlight}>
+              <h3>A history of every run</h3>
+              <p>Signed-in forecasts are logged automatically, so you can come back and check them.</p>
+              <div className="tile-art history-demo">
+                <div><span>AAPL · 7d</span><span>$221.40 – $238.90</span></div>
+                <div><span>TSLA · 14d</span><span>$302.10 – $371.60</span></div>
+                <div><span>SPY · 5d</span><span>$594.20 – $607.80</span></div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section className="section" id="about">
+        <div className="lp-wrap founder">
+          <div data-reveal="left">
+            <p className="founder-quote">
+              “I set out to predict direction. The data said no. <span className="soft">So I built the thing that actually works.</span>”
+            </p>
+            <div className="founder-meta">
+              <div className="avatar">HP</div>
+              <div>
+                <div style={{ fontWeight: 600 }}>Hari Patel</div>
+                <div className="subtle" style={{ fontSize: 13 }}>Creator of MarketPulse</div>
+              </div>
+            </div>
+          </div>
+          <div className="founder-body" data-reveal="right">
+            <p>MarketPulse began as a test: could machine learning or LLM news sentiment beat a random walk on next-day direction? Across 474+ S&amp;P 500 stocks with pre-registered benchmarks, neither could.</p>
+            <p>Volatility, though, is forecastable. So the engine was rebuilt around it: per-stock models, calibrated ranges, and no pretending to know which way a price will go.</p>
+            <a className="btn btn-secondary" href="https://github.com/haripatel788/MarketPulse" target="_blank" rel="noopener noreferrer">
+              <Github size={15} /> Read the code <ArrowUpRight size={14} className="arrow" />
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section className="final" ref={finalRef} style={{ '--s': 0.5 + finalP * 0.9 } as React.CSSProperties}>
+        <h2 data-reveal>See the range.</h2>
+        <p data-reveal style={{ '--i': 1 } as React.CSSProperties}>No account needed to start.</p>
+        <div className="hero-cta" data-reveal style={{ '--i': 2 } as React.CSSProperties}>
+          {ctaPrimary('Open the terminal')}
+          {!isAuthenticated && <button type="button" className="btn btn-secondary btn-lg" onClick={() => onOpenAuth('signup')}>Create free account</button>}
+        </div>
+      </section>
 
       <footer className="lp-footer">
         <span>© 2026 MarketPulse · Built by Hari Patel</span>
-        <span>Not investment advice.</span>
+        <span>Ranges describe risk, not direction. Not investment advice.</span>
       </footer>
     </section>
   );
