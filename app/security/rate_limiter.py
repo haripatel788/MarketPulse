@@ -17,8 +17,12 @@ class RateLimiter:
 
     @staticmethod
     def _client_key(request: Request) -> str:
-        ip = request.client.host if request.client else "unknown"
-        return hashlib.sha256(ip.encode()).hexdigest()[:16]
+        forwarded = request.headers.get("x-forwarded-for", "")
+        if forwarded:
+            ip = forwarded.split(",")[0].strip()
+        else:
+            ip = request.client.host if request.client else "unknown"
+        return hashlib.sha256((ip or "unknown").encode()).hexdigest()[:16]
 
     def check(self, request: Request, scope: str, max_calls: int, window_seconds: int) -> None:
         key = f"{scope}:{self._client_key(request)}"
@@ -51,7 +55,9 @@ LIMITS: dict[str, dict[str, int]] = {
 }
 
 
-def enforce_predict_limits(request: Request, tier_public: bool) -> None:
+def enforce_predict_limits(request: Request, tier_public: bool, is_admin: bool = False) -> None:
+    if is_admin:
+        return
     p = LIMITS["predict"]
     limiter.check(request, "predict", p["max_calls"], p["window"])
     if tier_public:
@@ -61,7 +67,9 @@ def enforce_predict_limits(request: Request, tier_public: bool) -> None:
     limiter.check(request, "global", g["max_calls"], g["window"])
 
 
-def enforce_chat_limits(request: Request) -> None:
+def enforce_chat_limits(request: Request, is_admin: bool = False) -> None:
+    if is_admin:
+        return
     c = LIMITS["chat"]
     limiter.check(request, "chat", c["max_calls"], c["window"])
     g = LIMITS["global"]

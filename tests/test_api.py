@@ -175,3 +175,71 @@ def test_admin_users_list_and_update(monkeypatch):
     assert list_res.json()["items"][0]["email"] == "x@example.com"
     assert patch_res.status_code == 200
     assert patch_res.json()["tier"] == "pro"
+
+
+def test_rate_limiter_uses_x_forwarded_for():
+    from starlette.requests import Request
+    from app.security.rate_limiter import RateLimiter
+
+    def make_req(xff: str) -> Request:
+        scope = {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/predict",
+            "headers": [(b"x-forwarded-for", xff.encode())],
+            "client": ("10.0.0.1", 12345),
+        }
+        return Request(scope)
+
+    rl = RateLimiter()
+    k1 = rl._client_key(make_req("1.2.3.4, 10.0.0.1"))
+    k2 = rl._client_key(make_req("5.6.7.8, 10.0.0.1"))
+    assert k1 != k2
+
+
+def test_admin_unlimited_forecast_and_rate_limit_bypass():
+    from datetime import date
+    from starlette.requests import Request
+    from app.security.rate_limiter import enforce_predict_limits
+    from app.tiers import enforce_authenticated_daily_forecast
+
+    req = Request({"type": "http", "method": "POST", "path": "/api/predict", "headers": [], "client": ("10.0.0.1", 1)})
+    for _ in range(20):
+        enforce_predict_limits(req, tier_public=False, is_admin=True)
+    enforce_authenticated_daily_forecast(
+        {"id": "a1", "tier": "admin", "forecasts_today": 99999, "forecasts_today_reset": date.today().isoformat()}
+    )
+
+
+def test_admin_emails_env(monkeypatch):
+    from app.auth import _is_admin_email
+
+    monkeypatch.setenv("ADMIN_EMAILS", "Hari@Example.com, other@test.io ")
+    assert _is_admin_email("hari@example.com") is True
+    assert _is_admin_email("other@test.io") is True
+    assert _is_admin_email("guest@example.com") is False
+
+
+def test_chat_groq_error_returns_502(monkeypatch):
+    from fastapi import HTTPException
+    from app import chat_service
+
+    class BrokenCompletions:
+        def create(self, **_kwargs):
+            raise RuntimeError("invalid api key")
+
+    class BrokenChat:
+        completions = BrokenCompletions()
+
+    class BrokenGroq:
+        def __init__(self, api_key):
+            self.chat = BrokenChat()
+
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setattr(chat_service, "Groq", BrokenGroq)
+    try:
+        chat_service.run_chat_turn([{"role": "user", "content": "hi"}])
+        assert False, "expected HTTPException"
+    except HTTPException as exc:
+        assert exc.status_code == 502
+        assert "Chat provider error" in exc.detail
