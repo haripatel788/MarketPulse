@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, ArrowLeft, ArrowRight, Chrome, Github, KeyRound, LogIn, UserPlus } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, CheckCircle2, Chrome, Github, KeyRound, LogIn, UserPlus } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AuthMode, BootstrapResponse } from '../types';
 
@@ -87,105 +87,128 @@ export function AuthView({ bootstrap, supa, onBackLanding, onContinueGuest, onAu
   }
 
   return (
-    <section className="view">
-      <div className="auth-shell">
-        <div className="auth-topbar">
-          <button type="button" className="btn btn-quiet btn-sm" onClick={onBackLanding}>
-            <ArrowLeft size={13} />
-            Overview
-          </button>
-          <button type="button" className="brand" onClick={onBackLanding}>
-            <span className="brand-mark"><Activity size={15} /></span>
-            <span className="brand-name">MarketPulse</span>
-          </button>
-        </div>
-
-        <div className="auth-card">
-          <div className="auth-card-head">
-            <h1>{mode === 'signup' ? 'Create your account' : 'Sign in to MarketPulse'}</h1>
-            <p>
-              {mode === 'signup'
-                ? 'Unlock saved watchlists, forecast history, and 14-day horizons.'
-                : 'Access saved watchlists, forecast history, and extended horizons.'}
-            </p>
+    <section className="view grid-backdrop">
+      <div className="auth-split">
+        <div className="auth-left">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <button type="button" className="brand" onClick={onBackLanding}>
+              <span className="brand-mark"><Activity size={15} /></span>
+              <span className="brand-name">MarketPulse</span>
+            </button>
+            <button type="button" className="btn btn-quiet btn-sm" onClick={onBackLanding}>
+              <ArrowLeft size={13} />
+              Overview
+            </button>
           </div>
 
-          {!authEnabled ? (
-            <div className="notice notice-muted">
-              Authentication is not configured on this server. Set{' '}
-              <code style={{ fontFamily: 'var(--mono)', fontSize: 11 }}>SUPABASE_URL</code> and{' '}
-              <code style={{ fontFamily: 'var(--mono)', fontSize: 11 }}>SUPABASE_ANON_KEY</code>, then reload.
+          <div className="auth-left-mid">
+            <div className="pulse-tag">
+              <span className="pulse-dot" />
+              TERMINAL ACCESS
             </div>
-          ) : (
-            <div>
-              <div className="auth-mode-switch">
-                <button
-                  type="button"
-                  className={`auth-mode-btn${mode === 'signin' ? ' active' : ''}`}
-                  onClick={() => { setMode('signin'); setErrorMsg(''); }}
-                >
-                  <LogIn size={13} />
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  className={`auth-mode-btn${mode === 'signup' ? ' active' : ''}`}
-                  onClick={() => { setMode('signup'); setErrorMsg(''); }}
-                >
-                  <UserPlus size={13} />
-                  Create account
-                </button>
+            <h2>Calibrated volatility cones, synced to your account.</h2>
+            <p>
+              Sign in to unlock persistent watchlists, an audit log of every HAR forecast run, extended trading-day horizons, and direct Quant Assistant access.
+            </p>
+            <div className="auth-feature-list">
+              <div><CheckCircle2 size={14} color="#34d399" />Up to 30-day HAR(1, 5, 22) price cones</div>
+              <div><CheckCircle2 size={14} color="#34d399" />Persistent Supabase watchlists &amp; run history</div>
+              <div><CheckCircle2 size={14} color="#34d399" />Groq-powered assistant wired to live forecasts</div>
+            </div>
+          </div>
+
+          <div style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)' }}>
+            JWT sessions managed by Supabase Auth
+          </div>
+        </div>
+
+        <div className="auth-right">
+          <div className="auth-box">
+            <div style={{ marginBottom: 20 }}>
+              <h1 style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.03em', marginBottom: 4 }}>
+                {mode === 'signup' ? 'Create account' : 'Sign in'}
+              </h1>
+              <p style={{ fontSize: 13, color: 'var(--ink-2)' }}>
+                {mode === 'signup'
+                  ? 'Start with saved watchlists and 14-day horizons.'
+                  : 'Enter your credentials to open the terminal.'}
+              </p>
+            </div>
+
+            {!authEnabled ? (
+              <div className="notice notice-muted">
+                Authentication is not configured on this server. Set{' '}
+                <code style={{ fontFamily: 'var(--mono)', fontSize: 11 }}>SUPABASE_URL</code> and{' '}
+                <code style={{ fontFamily: 'var(--mono)', fontSize: 11 }}>SUPABASE_ANON_KEY</code>, then reload.
               </div>
+            ) : (
+              <div>
+                <div className="auth-tabs">
+                  <button
+                    type="button"
+                    className={`auth-tab${mode === 'signin' ? ' active' : ''}`}
+                    onClick={() => { setMode('signin'); setErrorMsg(''); }}
+                  >
+                    <LogIn size={13} />
+                    Sign in
+                  </button>
+                  <button
+                    type="button"
+                    className={`auth-tab${mode === 'signup' ? ' active' : ''}`}
+                    onClick={() => { setMode('signup'); setErrorMsg(''); }}
+                  >
+                    <UserPlus size={13} />
+                    Create account
+                  </button>
+                </div>
 
-              <div className="field">
-                <label htmlFor="accEmail">Email</label>
-                <input
-                  id="accEmail"
-                  className="input"
-                  type="email"
-                  autoComplete="username"
-                  placeholder="name@domain.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="accPassword">Password</label>
-                <input
-                  id="accPassword"
-                  className="input"
-                  type="password"
-                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                  placeholder="Minimum 8 characters"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      if (mode === 'signin') void handleSignIn();
-                      else void handleSignUp();
-                    }
-                  }}
-                />
-              </div>
+                <div className="field">
+                  <label htmlFor="accEmail">Email</label>
+                  <input
+                    id="accEmail"
+                    className="input"
+                    type="email"
+                    autoComplete="username"
+                    placeholder="name@domain.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="accPassword">Password</label>
+                  <input
+                    id="accPassword"
+                    className="input"
+                    type="password"
+                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                    placeholder="Minimum 8 characters"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        if (mode === 'signin') void handleSignIn();
+                        else void handleSignUp();
+                      }
+                    }}
+                  />
+                </div>
 
-              {errorMsg && <div className="notice">{errorMsg}</div>}
+                {errorMsg && <div className="notice">{errorMsg}</div>}
 
-              {mode === 'signin' ? (
-                <button type="button" className="btn btn-primary btn-full" disabled={busy} onClick={handleSignIn}>
-                  <LogIn size={13} />
-                  {busy ? 'Signing in…' : 'Sign in'}
-                </button>
-              ) : (
-                <button type="button" className="btn btn-accent btn-full" disabled={busy} onClick={handleSignUp}>
-                  <UserPlus size={13} />
-                  {busy ? 'Creating…' : 'Create account'}
-                </button>
-              )}
+                {mode === 'signin' ? (
+                  <button type="button" className="btn btn-cyan btn-full" disabled={busy} onClick={handleSignIn}>
+                    <LogIn size={13} />
+                    {busy ? 'Signing in…' : 'Sign in'}
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-cyan btn-full" disabled={busy} onClick={handleSignUp}>
+                    <UserPlus size={13} />
+                    {busy ? 'Creating…' : 'Create account'}
+                  </button>
+                )}
 
-              {(hasGoogle || hasGithub) && (
-                <div>
-                  <div className="auth-divider">or continue with</div>
-                  <div className="auth-row">
+                {(hasGoogle || hasGithub) && (
+                  <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
                     {hasGoogle && (
                       <button type="button" className="btn btn-ghost" style={{ flex: 1 }} onClick={() => handleOAuth('google')}>
                         <Chrome size={13} />
@@ -199,24 +222,27 @@ export function AuthView({ bootstrap, supa, onBackLanding, onContinueGuest, onAu
                       </button>
                     )}
                   </div>
-                </div>
-              )}
+                )}
 
-              <button type="button" className="btn btn-quiet btn-sm btn-full" style={{ marginTop: 14 }} onClick={handleForgot}>
-                <KeyRound size={13} />
-                Reset password via email
-              </button>
-              {forgotMsg && <div className="notice notice-muted" style={{ marginTop: 10, marginBottom: 0 }}>{forgotMsg}</div>}
-            </div>
-          )}
-        </div>
+                <button type="button" className="btn btn-quiet btn-sm btn-full" style={{ marginTop: 12 }} onClick={handleForgot}>
+                  <KeyRound size={13} />
+                  Reset password via email
+                </button>
+                {forgotMsg && <div className="notice notice-muted" style={{ marginTop: 10, marginBottom: 0 }}>{forgotMsg}</div>}
+              </div>
+            )}
+          </div>
 
-        <div className="auth-foot">
-          <span>Secured by Supabase JWT</span>
-          <button type="button" className="btn btn-quiet btn-sm" onClick={onContinueGuest}>
-            Continue as guest
-            <ArrowRight size={13} />
-          </button>
+          <div style={{ width: '100%', maxWidth: 400, marginTop: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <button type="button" className="btn btn-quiet btn-sm" onClick={onBackLanding}>
+              <ArrowLeft size={13} />
+              Overview
+            </button>
+            <button type="button" className="btn btn-quiet btn-sm" onClick={onContinueGuest}>
+              Continue as guest
+              <ArrowRight size={13} />
+            </button>
+          </div>
         </div>
       </div>
     </section>
