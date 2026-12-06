@@ -2,6 +2,7 @@
 create table if not exists public.profiles (
   id uuid references auth.users on delete cascade primary key,
   email text,
+  display_name text,
   tier text not null default 'free' check (tier in ('free', 'pro', 'admin')),
   forecasts_today int not null default 0,
   forecasts_today_reset date,
@@ -93,6 +94,8 @@ create table if not exists public.announcements (
   created_at timestamptz not null default now(),
   expires_at timestamptz
 );
+
+alter table public.profiles add column if not exists display_name text;
 
 alter table public.profiles enable row level security;
 create policy "profiles_select_own" on public.profiles for select using (auth.uid() = id);
