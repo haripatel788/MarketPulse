@@ -1,10 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { apiFetch } from './api';
 import { AuthView } from './components/AuthView';
 import { LandingView } from './components/LandingView';
 import { WorkspaceView } from './components/WorkspaceView';
-import type { AppView, BootstrapResponse, UserProfile, WorkspaceTab } from './types';
+import {
+  TRANSITION_MS,
+  TRANSITION_SWAP_MS,
+  TransitionOverlay,
+  type TransitionKind,
+  type TransitionState,
+} from './components/TransitionOverlay';
+import type { AppView, AuthMode, BootstrapResponse, UserProfile, WorkspaceTab } from './types';
 
 const DEFAULT_BOOTSTRAP: BootstrapResponse = {
   auth: { enabled: false, supabase_url: '', supabase_anon_key: '' },
@@ -32,7 +39,30 @@ export function App() {
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [recoveryBanner, setRecoveryBanner] = useState('');
   const [view, setView] = useState<AppView>('landing');
+  const [authMode, setAuthMode] = useState<AuthMode>('signin');
   const [tab, setTab] = useState<WorkspaceTab>('forecast');
+  const [transition, setTransition] = useState<TransitionState | null>(null);
+  const timers = useRef<number[]>([]);
+
+  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
+
+  const go = useCallback((nextView: AppView, nextTab: WorkspaceTab | null, kind?: TransitionKind, name?: string | null) => {
+    const apply = () => {
+      setView(nextView);
+      if (nextTab) setTab(nextTab);
+      window.scrollTo({ top: 0 });
+    };
+    if (!kind) {
+      apply();
+      return;
+    }
+    timers.current.forEach((t) => window.clearTimeout(t));
+    setTransition({ kind, name, key: Date.now() });
+    timers.current = [
+      window.setTimeout(apply, TRANSITION_SWAP_MS),
+      window.setTimeout(() => setTransition(null), TRANSITION_MS),
+    ];
+  }, []);
 
   const handleUnauthorized = useCallback(() => {
     setAccessToken(null);
@@ -130,66 +160,77 @@ export function App() {
 
   function handleTabChange(nextTab: WorkspaceTab) {
     if (nextTab === 'account' && !accessToken) {
+      setAuthMode('signin');
       setView('auth');
       return;
     }
     setTab(nextTab);
   }
 
+  let screen;
   if (view === 'landing') {
-    return (
+    screen = (
       <LandingView
         isAuthenticated={!!accessToken}
-        onOpenApp={() => { setView('app'); setTab('forecast'); }}
-        onOpenAuth={() => {
-          if (accessToken) {
-            setView('app');
-            setTab('account');
-          } else {
-            setView('auth');
+        onOpenApp={() => go('app', 'forecast', 'terminal')}
+        onOpenAuth={(mode) => {
+          if (accessToken) go('app', 'account');
+          else {
+            setAuthMode(mode);
+            go('auth', null);
           }
+        }}
+      />
+    );
+  } else if (view === 'auth') {
+    screen = (
+      <AuthView
+        key={authMode}
+        initialMode={authMode}
+        bootstrap={bootstrap}
+        supa={supa}
+        onBackLanding={() => go('landing', null)}
+        onContinueGuest={() => go('app', 'forecast', 'guest')}
+        onAuthenticated={(kind, email) => go('app', 'forecast', kind, email ? email.split('@')[0] : null)}
+      />
+    );
+  } else {
+    screen = (
+      <WorkspaceView
+        bootstrap={bootstrap}
+        supa={supa}
+        accessToken={accessToken}
+        profile={profile}
+        sessionInfo={sessionInfo}
+        recoveryMode={recoveryMode}
+        recoveryBanner={recoveryBanner}
+        activeTab={tab}
+        onTabChange={handleTabChange}
+        onOpenLanding={() => go('landing', null)}
+        onOpenAuth={(mode) => {
+          setAuthMode(mode);
+          go('auth', null);
+        }}
+        onUnauthorized={handleUnauthorized}
+        onProfileRefresh={() => refreshProfile()}
+        onProfileUpdate={(p) => setProfile(p)}
+        onClearRecovery={() => { setRecoveryMode(false); setRecoveryBanner(''); }}
+        onSignedOut={() => {
+          setAccessToken(null);
+          setProfile(null);
+          setRecoveryMode(false);
+          setRecoveryBanner('');
+          setSessionInfo({ issuedAt: null, expiresAt: null });
+          go('landing', null, 'signout');
         }}
       />
     );
   }
 
-  if (view === 'auth') {
-    return (
-      <AuthView
-        bootstrap={bootstrap}
-        supa={supa}
-        onBackLanding={() => setView('landing')}
-        onContinueGuest={() => { setView('app'); setTab('forecast'); }}
-        onAuthenticated={() => { setView('app'); setTab('forecast'); }}
-      />
-    );
-  }
-
   return (
-    <WorkspaceView
-      bootstrap={bootstrap}
-      supa={supa}
-      accessToken={accessToken}
-      profile={profile}
-      sessionInfo={sessionInfo}
-      recoveryMode={recoveryMode}
-      recoveryBanner={recoveryBanner}
-      activeTab={tab}
-      onTabChange={handleTabChange}
-      onOpenLanding={() => setView('landing')}
-      onOpenAuth={() => setView('auth')}
-      onUnauthorized={handleUnauthorized}
-      onProfileRefresh={() => refreshProfile()}
-      onProfileUpdate={(p) => setProfile(p)}
-      onClearRecovery={() => { setRecoveryMode(false); setRecoveryBanner(''); }}
-      onSignedOut={() => {
-        setAccessToken(null);
-        setProfile(null);
-        setRecoveryMode(false);
-        setRecoveryBanner('');
-        setSessionInfo({ issuedAt: null, expiresAt: null });
-        setView('landing');
-      }}
-    />
+    <>
+      {screen}
+      {transition && <TransitionOverlay state={transition} />}
+    </>
   );
 }

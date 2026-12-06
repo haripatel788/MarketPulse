@@ -1,58 +1,62 @@
 import { useState } from 'react';
-import { Activity, ArrowLeft, ArrowRight, CheckCircle2, Chrome, Github, KeyRound, LogIn, UserPlus } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, CheckCircle2, Chrome, Github, MailCheck } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AuthMode, BootstrapResponse } from '../types';
 
 interface AuthViewProps {
   bootstrap: BootstrapResponse;
   supa: SupabaseClient | null;
+  initialMode: AuthMode;
   onBackLanding: () => void;
   onContinueGuest: () => void;
-  onAuthenticated: () => void;
+  onAuthenticated: (kind: 'signin' | 'signup', email: string) => void;
 }
 
-export function AuthView({ bootstrap, supa, onBackLanding, onContinueGuest, onAuthenticated }: AuthViewProps) {
-  const [mode, setMode] = useState<AuthMode>('signin');
+export function AuthView({ bootstrap, supa, initialMode, onBackLanding, onContinueGuest, onAuthenticated }: AuthViewProps) {
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const [forgotMsg, setForgotMsg] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
+  const [confirmSent, setConfirmSent] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const authEnabled = bootstrap.auth?.enabled;
   const hasGoogle = !!bootstrap.oauth?.google;
   const hasGithub = !!bootstrap.oauth?.github;
+  const isSignup = mode === 'signup';
 
-  async function handleSignIn() {
+  function switchMode(next: AuthMode) {
+    setMode(next);
     setErrorMsg('');
-    if (!supa) return;
-    setBusy(true);
-    try {
-      const { error } = await supa.auth.signInWithPassword({ email: email.trim(), password });
-      if (error) {
-        setErrorMsg(error.message);
-        return;
-      }
-      onAuthenticated();
-    } finally {
-      setBusy(false);
-    }
+    setInfoMsg('');
   }
 
-  async function handleSignUp() {
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
     setErrorMsg('');
+    setInfoMsg('');
     if (!supa) return;
+    const trimmed = email.trim();
+    if (!trimmed || !password) {
+      setErrorMsg('Enter your email and password.');
+      return;
+    }
+    if (isSignup && password.length < 8) {
+      setErrorMsg('Password must be at least 8 characters.');
+      return;
+    }
     setBusy(true);
     try {
-      const { data, error } = await supa.auth.signUp({ email: email.trim(), password });
-      if (error) {
-        setErrorMsg(error.message);
-        return;
-      }
-      if (data.session) {
-        onAuthenticated();
+      if (isSignup) {
+        const { data, error } = await supa.auth.signUp({ email: trimmed, password });
+        if (error) return setErrorMsg(error.message);
+        if (data.session) onAuthenticated('signup', trimmed);
+        else setConfirmSent(true);
       } else {
-        setErrorMsg('Check your email to confirm the account, then sign in.');
+        const { error } = await supa.auth.signInWithPassword({ email: trimmed, password });
+        if (error) return setErrorMsg(error.message);
+        onAuthenticated('signin', trimmed);
       }
     } finally {
       setBusy(false);
@@ -60,188 +64,133 @@ export function AuthView({ bootstrap, supa, onBackLanding, onContinueGuest, onAu
   }
 
   async function handleForgot() {
-    setForgotMsg('');
+    setErrorMsg('');
+    setInfoMsg('');
     if (!supa) return;
     const trimmed = email.trim();
     if (!trimmed) {
-      setForgotMsg('Enter your email above first, then click Reset password.');
+      setErrorMsg('Enter your email first, then click “Forgot password?”.');
       return;
     }
-    const { error } = await supa.auth.resetPasswordForEmail(trimmed, {
-      redirectTo: `${window.location.origin}/`,
-    });
-    if (error) {
-      setForgotMsg(error.message);
-      return;
-    }
-    setForgotMsg('Password reset email sent. Open the link in your inbox to set a new password.');
+    const { error } = await supa.auth.resetPasswordForEmail(trimmed, { redirectTo: `${window.location.origin}/` });
+    if (error) setErrorMsg(error.message);
+    else setInfoMsg('Password reset email sent. Open the link in your inbox to set a new password.');
   }
 
   async function handleOAuth(provider: 'google' | 'github') {
     if (!supa) return;
-    const { error } = await supa.auth.signInWithOAuth({
-      provider,
-      options: { redirectTo: `${window.location.origin}/` },
-    });
+    const { error } = await supa.auth.signInWithOAuth({ provider, options: { redirectTo: `${window.location.origin}/` } });
     if (error) setErrorMsg(error.message);
   }
 
   return (
-    <section className="view grid-backdrop">
-      <div className="auth-split">
-        <div className="auth-left">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <button type="button" className="brand" onClick={onBackLanding}>
-              <span className="brand-mark"><Activity size={15} /></span>
-              <span className="brand-name">MarketPulse</span>
-            </button>
-            <button type="button" className="btn btn-quiet btn-sm" onClick={onBackLanding}>
-              <ArrowLeft size={13} />
-              Overview
-            </button>
-          </div>
-
-          <div className="auth-left-mid">
-            <div className="pulse-tag">
-              <span className="pulse-dot" />
-              TERMINAL ACCESS
-            </div>
-            <h2>Calibrated volatility cones, synced to your account.</h2>
-            <p>
-              Sign in to unlock persistent watchlists, an audit log of every HAR forecast run, extended trading-day horizons, and direct Quant Assistant access.
-            </p>
-            <div className="auth-feature-list">
-              <div><CheckCircle2 size={14} color="#34d399" />Up to 30-day HAR(1, 5, 22) price cones</div>
-              <div><CheckCircle2 size={14} color="#34d399" />Persistent Supabase watchlists &amp; run history</div>
-              <div><CheckCircle2 size={14} color="#34d399" />Groq-powered assistant wired to live forecasts</div>
-            </div>
-          </div>
-
-          <div style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)' }}>
-            JWT sessions managed by Supabase Auth
+    <section className="view auth">
+      <aside className="auth-aside">
+        <button type="button" className="brand" onClick={onBackLanding}>
+          <span className="brand-mark"><Activity size={16} /></span>
+          MarketPulse
+        </button>
+        <div style={{ position: 'relative', zIndex: 1 }}>
+          <h2>Honest price ranges, saved to your account.</h2>
+          <p>Free accounts unlock longer horizons, saved watchlists, and a history of every forecast you run.</p>
+          <div className="auth-points">
+            <div><CheckCircle2 size={16} color="#a5b4fc" />Forecast up to 14 trading days ahead</div>
+            <div><CheckCircle2 size={16} color="#a5b4fc" />Watchlists that sync across devices</div>
+            <div><CheckCircle2 size={16} color="#a5b4fc" />AI assistant grounded in live forecasts</div>
           </div>
         </div>
+        <span style={{ fontSize: 12.5, color: '#94a3b8', position: 'relative', zIndex: 1 }}>Secured by Supabase Auth</span>
+      </aside>
 
-        <div className="auth-right">
+      <div className="auth-main">
+        <div className="auth-top">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onBackLanding}>
+            <ArrowLeft size={14} /> Back
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onContinueGuest}>
+            Skip, continue as guest <ArrowRight size={14} />
+          </button>
+        </div>
+
+        <div className="auth-center">
           <div className="auth-box">
-            <div style={{ marginBottom: 20 }}>
-              <h1 style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.03em', marginBottom: 4 }}>
-                {mode === 'signup' ? 'Create account' : 'Sign in'}
-              </h1>
-              <p style={{ fontSize: 13, color: 'var(--ink-2)' }}>
-                {mode === 'signup'
-                  ? 'Start with saved watchlists and 14-day horizons.'
-                  : 'Enter your credentials to open the terminal.'}
-              </p>
-            </div>
-
-            {!authEnabled ? (
-              <div className="notice notice-muted">
-                Authentication is not configured on this server. Set{' '}
-                <code style={{ fontFamily: 'var(--mono)', fontSize: 11 }}>SUPABASE_URL</code> and{' '}
-                <code style={{ fontFamily: 'var(--mono)', fontSize: 11 }}>SUPABASE_ANON_KEY</code>, then reload.
+            {confirmSent ? (
+              <div style={{ textAlign: 'center' }}>
+                <div className="empty-icon"><MailCheck size={22} /></div>
+                <h1>Check your inbox</h1>
+                <p className="muted" style={{ margin: '6px 0 24px' }}>
+                  We sent a confirmation link to <strong>{email.trim()}</strong>. Click it, then sign in.
+                </p>
+                <button type="button" className="btn btn-primary btn-full" onClick={() => { setConfirmSent(false); switchMode('signin'); }}>
+                  Back to sign in
+                </button>
               </div>
             ) : (
-              <div>
-                <div className="auth-tabs">
-                  <button
-                    type="button"
-                    className={`auth-tab${mode === 'signin' ? ' active' : ''}`}
-                    onClick={() => { setMode('signin'); setErrorMsg(''); }}
-                  >
-                    <LogIn size={13} />
-                    Sign in
-                  </button>
-                  <button
-                    type="button"
-                    className={`auth-tab${mode === 'signup' ? ' active' : ''}`}
-                    onClick={() => { setMode('signup'); setErrorMsg(''); }}
-                  >
-                    <UserPlus size={13} />
-                    Create account
-                  </button>
-                </div>
+              <>
+                <h1>{isSignup ? 'Create your account' : 'Welcome back'}</h1>
+                <p>{isSignup ? 'Free forever. No credit card needed.' : 'Sign in to pick up where you left off.'}</p>
 
-                <div className="field">
-                  <label htmlFor="accEmail">Email</label>
-                  <input
-                    id="accEmail"
-                    className="input"
-                    type="email"
-                    autoComplete="username"
-                    placeholder="name@domain.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="accPassword">Password</label>
-                  <input
-                    id="accPassword"
-                    className="input"
-                    type="password"
-                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                    placeholder="Minimum 8 characters"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        if (mode === 'signin') void handleSignIn();
-                        else void handleSignUp();
-                      }
-                    }}
-                  />
-                </div>
-
-                {errorMsg && <div className="notice">{errorMsg}</div>}
-
-                {mode === 'signin' ? (
-                  <button type="button" className="btn btn-cyan btn-full" disabled={busy} onClick={handleSignIn}>
-                    <LogIn size={13} />
-                    {busy ? 'Signing in…' : 'Sign in'}
-                  </button>
-                ) : (
-                  <button type="button" className="btn btn-cyan btn-full" disabled={busy} onClick={handleSignUp}>
-                    <UserPlus size={13} />
-                    {busy ? 'Creating…' : 'Create account'}
-                  </button>
-                )}
-
-                {(hasGoogle || hasGithub) && (
-                  <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
-                    {hasGoogle && (
-                      <button type="button" className="btn btn-ghost" style={{ flex: 1 }} onClick={() => handleOAuth('google')}>
-                        <Chrome size={13} />
-                        Google
-                      </button>
-                    )}
-                    {hasGithub && (
-                      <button type="button" className="btn btn-ghost" style={{ flex: 1 }} onClick={() => handleOAuth('github')}>
-                        <Github size={13} />
-                        GitHub
-                      </button>
-                    )}
+                {!authEnabled ? (
+                  <div className="notice notice-info">
+                    Accounts aren’t configured on this server (set <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code>).
+                    You can still use the terminal as a guest.
+                    <button type="button" className="btn btn-primary btn-full" style={{ marginTop: 12 }} onClick={onContinueGuest}>
+                      Continue as guest
+                    </button>
                   </div>
+                ) : (
+                  <form onSubmit={handleSubmit} noValidate>
+                    {(hasGoogle || hasGithub) && (
+                      <>
+                        <div className="oauth-row">
+                          {hasGoogle && (
+                            <button type="button" className="btn btn-secondary" onClick={() => handleOAuth('google')}>
+                              <Chrome size={15} /> Google
+                            </button>
+                          )}
+                          {hasGithub && (
+                            <button type="button" className="btn btn-secondary" onClick={() => handleOAuth('github')}>
+                              <Github size={15} /> GitHub
+                            </button>
+                          )}
+                        </div>
+                        <div className="divider">or with email</div>
+                      </>
+                    )}
+
+                    <div className="field">
+                      <label htmlFor="accEmail">Email</label>
+                      <input id="accEmail" className="input" type="email" autoComplete="username" placeholder="you@example.com"
+                        value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+                    </div>
+                    <div className="field">
+                      <div className="field-row">
+                        <label htmlFor="accPassword">Password</label>
+                        {!isSignup && <button type="button" className="link" onClick={handleForgot}>Forgot password?</button>}
+                      </div>
+                      <input id="accPassword" className="input" type="password"
+                        autoComplete={isSignup ? 'new-password' : 'current-password'}
+                        placeholder={isSignup ? 'At least 8 characters' : '••••••••'}
+                        value={password} onChange={(e) => setPassword(e.target.value)} />
+                    </div>
+
+                    {errorMsg && <div className="notice">{errorMsg}</div>}
+                    {infoMsg && <div className="notice notice-success">{infoMsg}</div>}
+
+                    <button type="submit" className="btn btn-primary btn-lg btn-full" disabled={busy}>
+                      {busy ? (isSignup ? 'Creating account…' : 'Signing in…') : (isSignup ? 'Create account' : 'Sign in')}
+                    </button>
+
+                    <div className="auth-switch">
+                      {isSignup ? 'Already have an account? ' : 'New to MarketPulse? '}
+                      <button type="button" className="link" onClick={() => switchMode(isSignup ? 'signin' : 'signup')}>
+                        {isSignup ? 'Sign in' : 'Create an account'}
+                      </button>
+                    </div>
+                  </form>
                 )}
-
-                <button type="button" className="btn btn-quiet btn-sm btn-full" style={{ marginTop: 12 }} onClick={handleForgot}>
-                  <KeyRound size={13} />
-                  Reset password via email
-                </button>
-                {forgotMsg && <div className="notice notice-muted" style={{ marginTop: 10, marginBottom: 0 }}>{forgotMsg}</div>}
-              </div>
+              </>
             )}
-          </div>
-
-          <div style={{ width: '100%', maxWidth: 400, marginTop: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <button type="button" className="btn btn-quiet btn-sm" onClick={onBackLanding}>
-              <ArrowLeft size={13} />
-              Overview
-            </button>
-            <button type="button" className="btn btn-quiet btn-sm" onClick={onContinueGuest}>
-              Continue as guest
-              <ArrowRight size={13} />
-            </button>
           </div>
         </div>
       </div>
