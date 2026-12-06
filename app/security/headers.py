@@ -20,12 +20,12 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "CSP_HEADER",
             (
                 "default-src 'self'; "
-                "script-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; "
+                "script-src 'self'; "
                 "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com; "
                 "font-src 'self' https://fonts.gstatic.com; "
                 "img-src 'self' data:; "
-                "connect-src 'self' https://api.groq.com https://newsapi.org https://*.supabase.co wss://*.supabase.co; "
-                "frame-ancestors 'none'"
+                "connect-src 'self' https://*.supabase.co wss://*.supabase.co; "
+                "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
             ),
         )
         response.headers["Content-Security-Policy"] = csp
