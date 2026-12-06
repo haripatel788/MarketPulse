@@ -29,7 +29,7 @@ def assert_horizon_allowed(tier: str, horizon_days: int) -> None:
 
 def enforce_authenticated_daily_forecast(user: dict) -> None:
     tier = effective_tier(user)
-    if tier == "public":
+    if tier in ("public", "admin"):
         return
     limit = TIER_LIMITS[tier]["forecasts_per_day"]
     today = date.today().isoformat()

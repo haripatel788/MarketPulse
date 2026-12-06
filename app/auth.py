@@ -23,6 +23,14 @@ def supabase_enabled() -> bool:
     return get_supabase_client() is not None
 
 
+def _is_admin_email(email: str | None) -> bool:
+    if not email:
+        return False
+    raw = os.getenv("ADMIN_EMAILS", "")
+    allowed = {e.strip().lower() for e in raw.split(",") if e.strip()}
+    return email.strip().lower() in allowed
+
+
 def get_supabase_required() -> Client:
     """Service-role client; raises 503 if Supabase env is not configured."""
     sb = get_supabase_client()
@@ -52,10 +60,11 @@ async def get_optional_user(
         uid = res.user.id
         email = getattr(res.user, "email", None)
         email_confirmed = bool(getattr(res.user, "email_confirmed_at", None))
+        force_admin = email_confirmed and _is_admin_email(email)
         default_profile = {
             "id": uid,
             "email": email,
-            "tier": "free",
+            "tier": "admin" if force_admin else "free",
             "display_name": None,
             "email_verified": email_confirmed,
             "forecasts_today": 0,
@@ -67,7 +76,10 @@ async def get_optional_user(
             data = rows[0] if rows else None
             if not data:
                 return default_profile
-            return {**data, "email_verified": email_confirmed}
+            merged = {**data, "email_verified": email_confirmed}
+            if force_admin:
+                merged["tier"] = "admin"
+            return merged
         except Exception:
             # Keep valid JWT sessions usable even if profile reads fail.
             return default_profile

@@ -3,6 +3,7 @@ import logging
 import os
 from typing import Any
 
+from fastapi import HTTPException
 from groq import Groq
 
 from app.forecast_tool import run_forecast_via_tool
@@ -54,14 +55,18 @@ def run_chat_turn(messages: list[dict[str, Any]]) -> str:
     conv: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}] + list(messages)
 
     for _ in range(6):
-        resp = client.chat.completions.create(
-            model=model,
-            messages=conv,
-            tools=TOOLS,
-            tool_choice="auto",
-            temperature=0.25,
-            max_tokens=1200,
-        )
+        try:
+            resp = client.chat.completions.create(
+                model=model,
+                messages=conv,
+                tools=TOOLS,
+                tool_choice="auto",
+                temperature=0.25,
+                max_tokens=1200,
+            )
+        except Exception as exc:
+            logger.exception("Groq chat completion failed")
+            raise HTTPException(status_code=502, detail=f"Chat provider error: {exc}") from exc
         choice = resp.choices[0]
         msg = choice.message
         if getattr(msg, "tool_calls", None):

@@ -383,7 +383,7 @@ def predict(
     user: dict | None = Depends(get_optional_user),
 ) -> PredictionResponse:
     tier = effective_tier(user)
-    enforce_predict_limits(request, tier_public=(user is None))
+    enforce_predict_limits(request, tier_public=(user is None), is_admin=(tier == "admin"))
     symbol = sanitize_ticker(payload.symbol)
     assert_horizon_allowed(tier, payload.horizon_days)
     if user:

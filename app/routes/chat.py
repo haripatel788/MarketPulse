@@ -29,8 +29,8 @@ def chat_endpoint(
     body: ChatRequest,
     user: dict | None = Depends(get_optional_user),
 ) -> dict[str, str]:
-    enforce_chat_limits(request)
     tier = effective_tier(user)
+    enforce_chat_limits(request, is_admin=(tier == "admin"))
     if tier == "public" and os.getenv("CHAT_ALLOW_PUBLIC", "").lower() not in ("1", "true", "yes"):
         raise HTTPException(
             status_code=402,
