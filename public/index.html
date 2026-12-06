@@ -4,63 +4,541 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MarketPulse</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111110'/%3E%3Cpath d='M6 16h5l3-7 4 14 3-7h5' fill='none' stroke='%234caf82' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --ink:       #0d0d0d;
-      --ink2:      #1c1c1c;
-      --ink3:      #2e2e2e;
-      --rule:      #e2e0d8;
-      --rule2:     #d0cec5;
-      --paper:     #f5f3ee;
-      --paper2:    #ede9e1;
-      --paper3:    #e4e0d6;
-      --accent:    #1a3a5c;
-      --accent2:   #2a5580;
-      --accent-lt: #e8f0f8;
-      --red:       #b5291c;
-      --red-lt:    #fdf0ee;
-      --green:     #1a6b3a;
-      --green-lt:  #edf6f1;
-      --gold:      #a07830;
-      --gold-lt:   #faf3e8;
-      --text:      #1a1917;
-      --text2:     #5a5750;
-      --text3:     #9a9790;
-      --mono:      'DM Mono', monospace;
-      --serif:     'DM Serif Display', serif;
-      --sans:      'DM Sans', sans-serif;
+      --bg:            #f6f5f0;
+      --surface:       #ffffff;
+      --surface-2:     #efede6;
+      --surface-3:     #e6e3da;
+      --ink:           #111110;
+      --ink-2:         #57554e;
+      --ink-3:         #8f8c84;
+      --border:        #e2dfd7;
+      --border-strong: #ccc8be;
+      --accent:        #0f5132;
+      --accent-hover:  #0b3d26;
+      --accent-soft:   #e9f3ee;
+      --danger:        #b42318;
+      --danger-soft:   #fef2f2;
+      --mono:          'DM Mono', ui-monospace, monospace;
+      --serif:         'DM Serif Display', Georgia, serif;
+      --sans:          'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --sidebar-width: 340px;
+      --radius:        6px;
     }
 
     html, body {
-      background: var(--paper);
-      color: var(--text);
+      background: var(--bg);
+      color: var(--ink);
       font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.55;
       min-height: 100vh;
-      font-size: 15px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; }
+    input, textarea, select { font-family: inherit; }
+
+    .ico {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .ico-sm { width: 13px; height: 13px; }
+    .ico-lg { width: 18px; height: 18px; }
+
+    /* Views */
+    .view { display: none; min-height: 100vh; }
+    .view.active { display: flex; flex-direction: column; }
+
+    /* Brand lockup */
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: none;
+      border: none;
+      color: var(--ink);
+      padding: 0;
+      text-align: left;
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--ink);
+      color: #4caf82;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand-name {
+      font-family: var(--serif);
+      font-size: 20px;
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 16px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      font-weight: 500;
+      border: 1px solid transparent;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .btn-primary:hover { background: #262624; }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-accent {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .btn-accent:hover { background: var(--accent-hover); }
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+    .btn-ghost:hover { background: var(--surface-2); }
+    .btn-quiet {
+      background: transparent;
+      color: var(--ink-2);
+      border-color: transparent;
+      padding: 0 10px;
+    }
+    .btn-quiet:hover { color: var(--ink); background: var(--surface-2); }
+    .btn-danger {
+      background: var(--surface);
+      color: var(--danger);
+      border-color: #f3c4c0;
+    }
+    .btn-danger:hover { background: var(--danger-soft); }
+    .btn-sm { height: 32px; padding: 0 11px; font-size: 12px; }
+    .btn-full { width: 100%; }
+
+    /* =====================================================================
+       1. LANDING VIEW
+    ===================================================================== */
+    .lp-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(246, 245, 240, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .lp-header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 32px;
+      height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .lp-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .lp-nav a {
+      font-size: 13px;
+      color: var(--ink-2);
+      padding: 6px 12px;
+      border-radius: var(--radius);
+    }
+    .lp-nav a:hover { color: var(--ink); background: var(--surface-2); }
+    .lp-actions { display: flex; align-items: center; gap: 10px; }
+
+    .lp-main {
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 64px 32px 80px;
+      flex: 1;
+    }
+    .lp-hero {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 48px;
+      align-items: center;
+      padding-bottom: 64px;
+      border-bottom: 1px solid var(--border);
+    }
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .eyebrow::before {
+      content: '';
+      width: 18px;
+      height: 1px;
+      background: var(--accent);
+    }
+    .lp-title {
+      font-family: var(--serif);
+      font-size: clamp(36px, 4.4vw, 54px);
+      line-height: 1.06;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      margin-bottom: 20px;
+    }
+    .lp-sub {
+      font-size: 16px;
+      line-height: 1.65;
+      color: var(--ink-2);
+      max-width: 520px;
+      margin-bottom: 28px;
+    }
+    .lp-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .lp-proof {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
+    }
+    .lp-proof strong { color: var(--ink); font-weight: 500; }
+
+    .lp-cone-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 22px;
+    }
+    .lp-cone-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 14px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
+    }
+    .lp-cone-head strong { color: var(--ink); font-size: 12px; }
+    .lp-cone-meta {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .lp-cone-meta div span {
+      display: block;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--ink-3);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .lp-cone-meta div strong {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .lp-section {
+      padding: 56px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .lp-section:last-of-type { border-bottom: none; padding-bottom: 0; }
+    .lp-section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+    .lp-section-head h2 {
+      font-family: var(--serif);
+      font-size: 30px;
+      letter-spacing: -0.02em;
+      font-weight: 400;
+    }
+    .lp-section-head p {
+      color: var(--ink-2);
+      max-width: 420px;
+      font-size: 14px;
+    }
+
+    .lp-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    .lp-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 24px;
+    }
+    .lp-card-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+    .lp-card h3 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      letter-spacing: -0.01em;
+    }
+    .lp-card p {
+      font-size: 13.5px;
+      color: var(--ink-2);
       line-height: 1.6;
     }
 
-    .ticker-bar {
-      background: var(--ink);
-      overflow: hidden;
-      height: 36px;
+    .founder-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 36px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 32px;
+      align-items: start;
+    }
+    .founder-id {
       display: flex;
       align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .founder-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--ink);
+      color: #ffffff;
+      font-family: var(--serif);
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .founder-name { font-size: 17px; font-weight: 600; }
+    .founder-role { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+    .founder-links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+    .founder-copy p { font-size: 14px; color: var(--ink-2); line-height: 1.7; margin-bottom: 12px; }
+    .founder-copy p:last-child { margin-bottom: 0; }
+
+    .lp-footer {
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 24px 32px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
+    }
+
+    /* =====================================================================
+       2. DEDICATED AUTH VIEW (SIGN IN / CREATE ACCOUNT)
+    ===================================================================== */
+    .auth-shell {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 20px;
+    }
+    .auth-topbar {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 28px;
+    }
+    .auth-card-head { margin-bottom: 22px; }
+    .auth-card-head h1 {
+      font-family: var(--serif);
+      font-size: 28px;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+    .auth-card-head p { font-size: 13px; color: var(--ink-2); }
+
+    .auth-mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-2);
+      padding: 3px;
+      border-radius: var(--radius);
+      margin-bottom: 20px;
+    }
+    .auth-mode-btn {
+      height: 32px;
+      border: none;
+      background: transparent;
+      border-radius: 4px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .auth-mode-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-2);
+      margin-bottom: 6px;
+    }
+    .input {
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .input:focus { border-color: var(--ink); }
+    .input-mono {
+      font-family: var(--mono);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-weight: 500;
+    }
+
+    .auth-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 18px 0;
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      letter-spacing: 0.08em;
+    }
+    .auth-divider::before, .auth-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+    .auth-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .auth-foot {
+      width: 100%;
+      max-width: 420px;
+      margin-top: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+
+    .notice {
+      padding: 10px 12px;
+      border-radius: var(--radius);
+      font-size: 12.5px;
+      line-height: 1.5;
+      margin-bottom: 14px;
+      border: 1px solid #f3c4c0;
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .notice-muted {
+      border-color: var(--border);
+      background: var(--surface-2);
+      color: var(--ink-2);
+    }
+
+    /* =====================================================================
+       3. MARKETPULSE WORKSPACE VIEW
+    ===================================================================== */
+    .ticker-bar {
+      background: var(--ink);
+      height: 32px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      flex-shrink: 0;
     }
     .ticker-label {
       font-family: var(--mono);
-      font-size: 9px;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      color: var(--gold);
-      padding: 0 20px;
-      white-space: nowrap;
-      border-right: 1px solid #333;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: #4caf82;
+      padding: 0 16px;
+      border-right: 1px solid #2a2a28;
       height: 100%;
       display: flex;
       align-items: center;
@@ -70,11 +548,11 @@
       flex: 1;
       overflow: hidden;
       height: 100%;
-      mask-image: linear-gradient(to right, transparent, black 4%, black 96%, transparent);
+      mask-image: linear-gradient(to right, transparent, black 3%, black 97%, transparent);
     }
     .ticker-scroll {
       display: flex;
-      animation: ticker 50s linear infinite;
+      animation: ticker 52s linear infinite;
       white-space: nowrap;
       height: 100%;
       align-items: center;
@@ -82,1132 +560,1103 @@
     .ticker-item {
       font-family: var(--mono);
       font-size: 11px;
-      padding: 0 28px;
-      color: #888;
-      border-right: 1px solid #2a2a2a;
+      padding: 0 22px;
+      color: #a3a098;
+      border-right: 1px solid #242422;
       height: 100%;
       display: flex;
       align-items: center;
       gap: 8px;
     }
-    .ticker-item .sym { color: #ddd; font-weight: 500; letter-spacing: 0.04em; }
-    .ticker-item .up  { color: #4caf82; }
-    .ticker-item .dn  { color: #e05a4a; }
+    .ticker-item .sym { color: #f6f5f0; font-weight: 500; }
+    .ticker-item .up { color: #4caf82; }
+    .ticker-item .dn { color: #ef6c5d; }
     @keyframes ticker {
       from { transform: translateX(0); }
       to   { transform: translateX(-50%); }
     }
 
-    .masthead {
-      border-bottom: 2px solid var(--ink);
-      background: var(--paper);
-    }
-    .masthead-top {
-      padding: 0 48px;
-      height: 52px;
+    .app-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 54px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 1px solid var(--rule);
+      gap: 16px;
+      flex-shrink: 0;
+    }
+    .app-header-left {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      min-width: 0;
     }
     .masthead-nav {
       display: flex;
-      gap: 8px 28px;
-      flex-wrap: wrap;
-      align-items: flex-end;
+      align-items: center;
+      gap: 4px;
     }
-    .masthead-nav .nav-tab {
-      font-family: var(--mono);
-      font-size: 10px;
-      letter-spacing: 0.14em;
-      color: var(--text3);
-      text-transform: uppercase;
-      transition: color 0.15s, border-color 0.15s;
-      background: none;
+    .nav-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
       border: none;
-      border-bottom: 2px solid transparent;
-      padding: 0 0 4px;
-      cursor: pointer;
+      border-radius: var(--radius);
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 13px;
+      font-weight: 500;
+      transition: background 0.15s, color 0.15s;
     }
-    .masthead-nav .nav-tab:hover { color: var(--text); }
-    .masthead-nav .nav-tab.active {
-      color: var(--ink);
-      border-bottom-color: var(--ink);
-    }
-    .masthead-status {
+    .nav-tab:hover { color: var(--ink); background: var(--surface-2); }
+    .nav-tab.active { color: var(--ink); background: var(--surface-2); font-weight: 600; }
+
+    .app-header-right {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-family: var(--mono);
-      font-size: 10px;
-      color: var(--text3);
-      letter-spacing: 0.08em;
+      gap: 12px;
+      flex-shrink: 0;
     }
-    .status-pip {
-      width: 6px; height: 6px;
-      border-radius: 50%;
-      background: var(--green);
-      animation: pip 2.5s ease-in-out infinite;
-    }
-    @keyframes pip {
-      0%,100% { opacity:1; } 50% { opacity:0.2; }
-    }
-    .masthead-main {
-      padding: 28px 48px 24px;
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-    }
-    .brand {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .brand-kicker {
-      font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: 0.22em;
-      color: var(--accent);
-      text-transform: uppercase;
-    }
-    .brand-name {
-      font-family: var(--serif);
-      font-size: 44px;
-      line-height: 1;
-      color: var(--ink);
-      letter-spacing: -0.02em;
-    }
-    .brand-name em {
-      font-style: italic;
-      color: var(--accent);
-    }
-    .masthead-right {
-      text-align: right;
-    }
-    .masthead-date {
-      font-family: var(--serif);
-      font-size: 14px;
-      font-style: italic;
-      color: var(--text3);
-    }
-    .masthead-edition {
-      font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: 0.14em;
-      color: var(--text3);
-      text-transform: uppercase;
-      margin-top: 2px;
-    }
-
-    .body-wrap {
-      display: grid;
-      grid-template-columns: var(--sidebar-width, 300px) 8px 1fr;
-      min-height: calc(100vh - 36px - 107px);
-    }
-
-    .sidebar {
-      border-right: 1px solid var(--rule2);
-      padding: 36px 28px;
-      display: flex;
-      flex-direction: column;
-      gap: 36px;
-      background: var(--paper);
-    }
-    .sidebar-resizer {
-      position: relative;
-      cursor: col-resize;
-      background: transparent;
-      user-select: none;
-      touch-action: none;
-    }
-    .sidebar-resizer::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 50%;
-      width: 1px;
-      transform: translateX(-50%);
-      background: var(--rule2);
-      transition: background 0.15s;
-    }
-    .sidebar-resizer:hover::before,
-    .sidebar-resizer.dragging::before { background: var(--accent); }
-
-    .sidebar-section {}
-    .sidebar-heading {
-      font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: 0.2em;
-      color: var(--text3);
-      text-transform: uppercase;
-      margin-bottom: 16px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--rule);
-    }
-
-    .form-field { display: flex; flex-direction: column; gap: 6px; }
-    .form-label {
-      font-family: var(--mono);
-      font-size: 10px;
-      letter-spacing: 0.12em;
-      color: var(--text2);
-      text-transform: uppercase;
-    }
-    .form-input {
-      background: white;
-      border: 1px solid var(--rule2);
-      border-radius: 2px;
-      color: var(--text);
-      font-family: var(--mono);
-      font-size: 20px;
-      font-weight: 500;
-      padding: 12px 14px;
-      width: 100%;
-      outline: none;
-      transition: border-color 0.15s, box-shadow 0.15s;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-    .form-input::placeholder {
-      color: var(--text3);
-      font-size: 14px;
-      letter-spacing: 0.04em;
-      font-weight: 300;
-    }
-    .form-input:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px var(--accent-lt);
-    }
-
-    .horizon-section {}
-    .horizon-big {
-      display: flex;
-      align-items: baseline;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .horizon-n {
-      font-family: var(--serif);
-      font-size: 56px;
-      line-height: 1;
-      color: var(--accent);
-    }
-    .horizon-unit {
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
       font-family: var(--mono);
       font-size: 11px;
-      color: var(--text3);
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
+      color: var(--ink-2);
+      padding: 4px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
     }
-    .range-input {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 100%;
-      height: 3px;
-      background: var(--rule2);
-      border-radius: 2px;
-      outline: none;
-      cursor: pointer;
-    }
-    .range-input::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      width: 18px; height: 18px;
-      background: var(--accent);
+    .status-dot {
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
-      cursor: pointer;
-      border: 3px solid white;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.2);
-      transition: transform 0.15s;
+      background: var(--accent);
     }
-    .range-input::-webkit-slider-thumb:hover { transform: scale(1.15); }
+
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: var(--sidebar-width) 1px 1fr;
+      min-height: 0;
+    }
+    .sidebar {
+      background: var(--surface);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      overflow-y: auto;
+    }
+    .sidebar-resizer {
+      background: var(--border);
+      cursor: col-resize;
+      transition: background 0.15s;
+    }
+    .sidebar-resizer:hover, .sidebar-resizer.dragging { background: var(--ink); }
+
+    .sb-panel { display: none; flex-direction: column; gap: 18px; }
+    .sb-panel.active { display: flex; }
+
+    .panel-title {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--ink-3);
+      margin-bottom: 10px;
+    }
+
+    .quick-tickers {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .chip-btn {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink-2);
+    }
+    .chip-btn:hover { border-color: var(--ink); color: var(--ink); }
+
+    .horizon-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+    }
+    .horizon-val {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
     .range-ticks {
       display: flex;
       justify-content: space-between;
-      margin-top: 6px;
       font-family: var(--mono);
-      font-size: 9px;
-      color: var(--text3);
+      font-size: 10px;
+      color: var(--ink-3);
+      margin-top: 4px;
     }
     .range-note {
-      margin-top: 8px;
-      font-size: 11px;
-      color: var(--text3);
-      font-weight: 300;
-      line-height: 1.4;
-    }
-    .range-note:empty { display: none; }
-
-    .run-btn {
-      width: 100%;
-      background: var(--ink);
-      color: white;
-      border: none;
-      border-radius: 2px;
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      padding: 16px;
-      cursor: pointer;
-      transition: background 0.15s, transform 0.1s;
-    }
-    .run-btn:hover { background: var(--ink3); }
-    .run-btn:active { transform: scale(0.99); }
-    .run-btn:disabled {
-      background: var(--rule2);
-      color: var(--text3);
-      cursor: not-allowed;
-    }
-
-    .error-msg {
-      margin-top: 10px;
-      background: var(--red-lt);
-      border-left: 3px solid var(--red);
-      padding: 10px 14px;
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--red);
-      display: none;
-      line-height: 1.6;
-    }
-
-    .model-rows { display: flex; flex-direction: column; gap: 0; }
-    .model-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 8px 0;
-      border-bottom: 1px solid var(--rule);
-    }
-    .model-row:last-child { border-bottom: none; }
-    .model-key {
-      font-family: var(--mono);
-      font-size: 10px;
-      color: var(--text3);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-    .model-val {
-      font-family: var(--mono);
-      font-size: 10px;
-      color: var(--text2);
-    }
-    .model-val.highlight { color: var(--accent); font-weight: 500; }
-
-    .main-content {
-      display: flex;
-      flex-direction: column;
-      background: var(--paper);
-    }
-
-    .state-empty {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 80px 60px;
-      text-align: center;
-      gap: 16px;
-    }
-    .empty-rule {
-      width: 60px;
-      height: 2px;
-      background: var(--rule2);
-      margin-bottom: 8px;
-    }
-    .empty-headline {
-      font-family: var(--serif);
-      font-size: 28px;
-      color: var(--text3);
-      font-style: italic;
-      line-height: 1.3;
-    }
-    .empty-deck {
-      font-family: var(--sans);
-      font-size: 13px;
-      color: var(--text3);
-      max-width: 320px;
-      line-height: 1.7;
-      font-weight: 300;
-    }
-
-    .state-loading {
-      flex: 1;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 20px;
-      padding: 80px;
-    }
-    .loading-symbol {
-      font-family: var(--serif);
-      font-size: 36px;
-      color: var(--accent);
-      letter-spacing: 0.02em;
-    }
-    .loading-progress {
-      width: 200px;
-      height: 2px;
-      background: var(--rule2);
-      border-radius: 2px;
-      overflow: hidden;
-    }
-    .loading-fill {
-      height: 100%;
-      background: var(--accent);
-      border-radius: 2px;
-      animation: loadprogress 2s ease-in-out infinite;
-    }
-    @keyframes loadprogress {
-      0%   { width: 0%; margin-left: 0; }
-      50%  { width: 60%; margin-left: 20%; }
-      100% { width: 0%; margin-left: 100%; }
-    }
-    .loading-label {
-      font-family: var(--mono);
-      font-size: 10px;
-      letter-spacing: 0.14em;
-      color: var(--text3);
-      text-transform: uppercase;
-    }
-
-    /* Results */
-    .state-results {
-      flex: 1;
-      display: none;
-      flex-direction: column;
-    }
-
-    .results-masthead {
-      border-bottom: 1px solid var(--rule2);
-      padding: 28px 40px 24px;
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-    }
-    .results-ticker {
-      font-family: var(--serif);
-      font-size: 52px;
-      line-height: 1;
-      letter-spacing: -0.02em;
-      color: var(--ink);
-    }
-    .results-subline {
-      font-family: var(--sans);
-      font-size: 13px;
-      color: var(--text2);
+      font-size: 11.5px;
+      color: var(--ink-3);
       margin-top: 6px;
-      font-weight: 300;
-    }
-    .results-subline strong {
-      font-size: 20px;
-      font-weight: 500;
-      color: var(--text);
-    }
-    .results-source {
-      font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: 0.14em;
-      color: var(--text3);
-      text-transform: uppercase;
-      border: 1px solid var(--rule2);
-      padding: 5px 12px;
-      border-radius: 2px;
     }
 
-    .stat-strip {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      border-bottom: 1px solid var(--rule2);
-    }
-    .stat-cell {
-      padding: 20px 40px;
-      border-right: 1px solid var(--rule2);
-    }
-    .stat-cell:last-child { border-right: none; }
-    .stat-label {
-      font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: 0.16em;
-      color: var(--text3);
-      text-transform: uppercase;
-      margin-bottom: 6px;
-    }
-    .stat-value {
-      font-family: var(--mono);
-      font-size: 24px;
-      font-weight: 400;
-      color: var(--text);
-    }
-    .stat-value.positive { color: var(--green); }
-    .stat-value.negative { color: var(--red); }
-    .stat-sub {
-      font-family: var(--sans);
-      font-size: 11px;
-      color: var(--text3);
-      margin-top: 3px;
-      font-weight: 300;
+    .sb-divider {
+      border: none;
+      border-top: 1px solid var(--border);
     }
 
-    .chart-section {
-      padding: 28px 40px 20px;
-      border-bottom: 1px solid var(--rule2);
-    }
-    .chart-label {
-      font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: 0.16em;
-      color: var(--text3);
-      text-transform: uppercase;
-      margin-bottom: 14px;
-    }
-    .chart-svg {
+    .chat-box { display: flex; flex-direction: column; gap: 10px; }
+    .chat-input {
       width: 100%;
-      height: 220px;
-      display: block;
-      overflow: visible;
-    }
-
-    .table-section {
-      flex: 1;
-      padding: 28px 40px 40px;
-      overflow-y: auto;
-    }
-    .table-heading {
-      font-family: var(--serif);
-      font-size: 18px;
+      min-height: 76px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--bg);
       color: var(--ink);
-      font-style: italic;
-      margin-bottom: 20px;
+      font-size: 13px;
+      resize: vertical;
+      outline: none;
     }
-    .forecast-tbl {
-      width: 100%;
-      border-collapse: collapse;
+    .chat-input:focus { border-color: var(--ink); background: var(--surface); }
+    .chat-out {
+      padding: 12px;
+      border-radius: var(--radius);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--ink);
+      white-space: pre-wrap;
     }
-    .forecast-tbl thead tr {
-      border-bottom: 2px solid var(--ink);
-    }
-    .forecast-tbl th {
-      font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: 0.16em;
-      color: var(--text3);
-      text-transform: uppercase;
-      padding: 0 0 10px;
-      text-align: left;
-      font-weight: 400;
-    }
-    .forecast-tbl th:nth-child(n+4) { text-align: right; }
-    .forecast-tbl tbody tr {
-      border-bottom: 1px solid var(--rule);
-      transition: background 0.12s;
-      animation: fadeRow 0.35s ease both;
-    }
-    .forecast-tbl tbody tr:hover { background: var(--paper2); }
-    @keyframes fadeRow {
-      from { opacity: 0; transform: translateY(4px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-    .forecast-tbl td {
-      padding: 14px 0;
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--text2);
-    }
-    .forecast-tbl td:nth-child(4) {
-      text-align: right;
-      font-size: 15px;
-      font-weight: 500;
-      color: var(--text);
-    }
-    .forecast-tbl td:nth-child(5),
-    .forecast-tbl td:nth-child(6) {
-      text-align: right;
-      font-size: 12px;
-      font-weight: 400;
-      color: var(--text2);
-    }
-    .forecast-tbl td:nth-child(7),
-    .forecast-tbl td:nth-child(8) {
-      text-align: right;
-      font-size: 12px;
-      font-weight: 400;
-      color: var(--text3);
-    }
-    .tbl-num { color: var(--text3); font-size: 10px; }
-    .tbl-day { color: var(--text3); }
-    .delta {
-      display: inline-block;
-      margin-left: 10px;
-      font-size: 10px;
-      font-weight: 400;
-    }
-    .delta.up { color: var(--green); }
-    .delta.dn { color: var(--red); }
 
-    .disclaimer {
-      padding: 12px 40px;
-      border-top: 1px solid var(--rule);
-      font-family: var(--mono);
-      font-size: 9px;
-      color: var(--text3);
-      line-height: 1.7;
-      letter-spacing: 0.04em;
-    }
-    footer {
-      border-top: 2px solid var(--ink);
-      background: var(--paper);
-      padding: 18px 48px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .footer-col {
+    .main-stage {
+      padding: 24px 28px;
+      overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 4px;
     }
-    .footer-line {
-      font-family: var(--mono);
-      font-size: 10px;
-      color: var(--text3);
-      letter-spacing: 0.06em;
-    }
-    .footer-line a {
-      color: var(--accent);
-      text-decoration: none;
-      transition: color 0.15s;
-    }
-    .footer-line a:hover { color: var(--accent2); text-decoration: underline; }
-    .footer-right {
-      text-align: right;
-    }
-    .footer-right .footer-line {
-      text-align: right;
-    }
-
-    .sb-panel {
-      display: none;
-      flex-direction: column;
-      gap: 36px;
-      flex: 1;
-    }
-    .sb-panel.active { display: flex; }
-
-    .app-tab-main {
-      flex: 1;
-      display: none;
-      flex-direction: column;
-      min-height: 0;
-    }
+    .app-tab-main { display: none; flex-direction: column; flex: 1; }
     .app-tab-main.active { display: flex; }
 
-    .page-intro {
-      padding: 28px 40px 0;
-      border-bottom: 1px solid var(--rule2);
+    .state-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 40px 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
     }
-    .page-intro h2 {
+    .state-box h2 {
       font-family: var(--serif);
-      font-size: 22px;
-      font-style: italic;
-      color: var(--ink);
+      font-size: 28px;
+      font-weight: 400;
       margin-bottom: 8px;
     }
-    .page-intro p {
-      font-size: 13px;
-      color: var(--text3);
-      font-weight: 300;
-      max-width: 560px;
-      line-height: 1.65;
+    .state-box p {
+      color: var(--ink-2);
+      max-width: 440px;
+      font-size: 13.5px;
+      margin-bottom: 20px;
     }
+    .spec-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-2);
+    }
+    .spec-strip span {
+      padding: 5px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin-bottom: 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .results-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .res-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .res-symbol {
+      font-family: var(--serif);
+      font-size: 36px;
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+    .res-source {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
+      margin-top: 4px;
+    }
+    .res-price-wrap { text-align: right; }
+    .res-price {
+      font-family: var(--mono);
+      font-size: 28px;
+      font-weight: 500;
+      line-height: 1.1;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .kpi-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-3);
+      margin-bottom: 6px;
+    }
+    .kpi-val {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px 20px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .card-head h3 {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .legend {
+      display: flex;
+      gap: 14px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--ink-2);
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+    #chartSVG { width: 100%; height: 240px; display: block; }
 
     .data-tbl {
       width: 100%;
       border-collapse: collapse;
+      font-size: 13px;
     }
-    .data-tbl thead tr { border-bottom: 2px solid var(--ink); }
     .data-tbl th {
       font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: 0.14em;
-      color: var(--text3);
+      font-size: 10px;
       text-transform: uppercase;
-      padding: 0 12px 10px 0;
+      letter-spacing: 0.08em;
+      color: var(--ink-3);
       text-align: left;
-      font-weight: 400;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 500;
     }
     .data-tbl td {
       font-family: var(--mono);
-      font-size: 12px;
-      padding: 12px 12px 12px 0;
-      border-bottom: 1px solid var(--rule);
-      color: var(--text2);
-    }
-    .data-tbl .sym-cell {
-      font-weight: 500;
+      font-size: 12.5px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
       color: var(--ink);
+    }
+    .data-tbl tbody tr:last-child td { border-bottom: none; }
+    .data-tbl tbody tr:hover { background: var(--bg); }
+    .tbl-num, .tbl-day { color: var(--ink-3) !important; }
+    .sym-cell { font-weight: 600; }
+
+    .page-head {
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .page-head h2 {
+      font-family: var(--serif);
+      font-size: 28px;
+      font-weight: 400;
+      margin-bottom: 4px;
+    }
+    .page-head p { font-size: 13px; color: var(--ink-2); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
       letter-spacing: 0.06em;
+      padding: 4px 9px;
+      border-radius: 4px;
+      background: var(--surface-2);
+      color: var(--ink-2);
+      border: 1px solid var(--border);
     }
-    .ghost-btn {
-      background: white;
-      border: 1px solid var(--rule2);
-      border-radius: 2px;
-      font-family: var(--mono);
-      font-size: 10px;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      padding: 8px 14px;
-      cursor: pointer;
-      color: var(--text2);
-      transition: border-color 0.15s, color 0.15s;
-    }
-    .ghost-btn:hover {
-      border-color: var(--accent);
+    .badge-accent {
+      background: var(--accent-soft);
       color: var(--accent);
-    }
-    .ghost-btn.danger:hover {
-      border-color: var(--red);
-      color: var(--red);
+      border-color: #c5dfd0;
     }
 
-    .auth-stack {
-      max-width: 400px;
-      padding: 28px 40px 48px;
+    .account-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      max-width: 860px;
     }
-    .auth-stack .form-field { margin-bottom: 16px; }
-    .auth-row {
+    .muted-copy { font-size: 13px; color: var(--ink-2); }
+
+    .app-footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 24px;
       display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-top: 8px;
-    }
-    .tier-badge {
-      display: inline-block;
+      justify-content: space-between;
+      align-items: center;
       font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      padding: 4px 10px;
-      border: 1px solid var(--rule2);
-      border-radius: 2px;
-      color: var(--accent);
-      margin-top: 8px;
-    }
-    .muted-panel {
-      padding: 40px;
-      font-family: var(--sans);
-      font-size: 14px;
-      color: var(--text3);
-      font-weight: 300;
-      line-height: 1.7;
+      font-size: 10.5px;
+      color: var(--ink-3);
     }
 
+    @media (max-width: 960px) {
+      .lp-hero { grid-template-columns: 1fr; }
+      .lp-grid-3 { grid-template-columns: 1fr; }
+      .founder-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .account-grid { grid-template-columns: 1fr; }
+    }
     @media (max-width: 860px) {
-      .body-wrap { grid-template-columns: 1fr; }
+      .workspace { grid-template-columns: 1fr; }
       .sidebar-resizer { display: none; }
-      .sidebar { border-right: none; border-bottom: 1px solid var(--rule2); }
-      .masthead-top, .masthead-main { padding-left: 24px; padding-right: 24px; }
-      .brand-name { font-size: 36px; }
-      .results-masthead, .stat-strip .stat-cell,
-      .chart-section, .table-section { padding-left: 24px; padding-right: 24px; }
-      footer { padding: 16px 24px; }
+      .sidebar { border-bottom: 1px solid var(--border); }
+      .app-header { height: auto; padding: 12px 16px; flex-wrap: wrap; }
+      .lp-nav { display: none; }
     }
   </style>
 </head>
 <body>
 
-<div class="ticker-bar">
-  <div class="ticker-label" title="Last price vs previous close, Yahoo Finance, refreshed every minute">MARKETS</div>
-  <div class="ticker-scroll-wrap">
-    <div class="ticker-scroll" id="tickerScroll"></div>
-  </div>
-</div>
-
-<div class="masthead">
-  <div class="masthead-top">
-    <nav class="masthead-nav" id="mainNav" aria-label="Primary">
-      <button type="button" class="nav-tab active" data-tab="forecast">Forecast</button>
-      <button type="button" class="nav-tab" data-tab="watchlist">Watchlist</button>
-      <button type="button" class="nav-tab" data-tab="history">History</button>
-      <button type="button" class="nav-tab" data-tab="account">Account</button>
-    </nav>
-    <div class="masthead-status">
-      <div class="status-pip"></div>
-      <span id="marketStatus">—</span>
-    </div>
-  </div>
-  <div class="masthead-main">
-    <div class="brand">
-      <div class="brand-kicker">Volatility &amp; Price-Range Forecasts</div>
-      <div class="brand-name">Market<em>Pulse</em></div>
-    </div>
-    <div class="masthead-right">
-      <div class="masthead-date" id="mastheadDate"></div>
-      <div class="masthead-edition">HAR volatility · calibrated 80% / 95% ranges</div>
-    </div>
-  </div>
-</div>
-
-<div class="body-wrap">
-
-  <aside class="sidebar">
-
-    <div class="sb-panel active" id="sbForecast" data-sb="forecast">
-
-    <div class="sidebar-section">
-      <div class="sidebar-heading">Instrument</div>
-      <div class="form-field">
-        <label class="form-label" for="symbolInput">Ticker Symbol</label>
-        <input
-          id="symbolInput"
-          class="form-input"
-          type="text"
-          placeholder="AAPL, MSFT..."
-          maxlength="10"
-          autocomplete="off"
-          spellcheck="false"
-        />
-      </div>
-    </div>
-
-    <div class="sidebar-section">
-      <div class="sidebar-heading">Forecast Horizon</div>
-      <div class="horizon-big">
-        <div class="horizon-n" id="horizonNum">7</div>
-        <div class="horizon-unit">days</div>
-      </div>
-      <input id="horizonRange" class="range-input" type="range" min="1" max="30" value="7" />
-      <div class="range-ticks" id="rangeTicks">
-        <span>1</span><span>7</span><span>14</span><span>21</span><span>30</span>
-      </div>
-      <div class="range-note" id="rangeNote"></div>
-    </div>
-
-    <div class="sidebar-section">
-      <button class="run-btn" id="runBtn">Run Forecast</button>
-      <div class="error-msg" id="errorMsg"></div>
-    </div>
-
-    <div class="sidebar-section" style="margin-top:auto;">
-      <div class="sidebar-heading">Assistant</div>
-      <p style="font-size:12px;color:var(--text3);line-height:1.5;margin-bottom:12px;font-weight:300;">
-        Plain-English Q&amp;A; backend calls the same forecast engine via Groq tool-calling.
-        Sign in on <strong>Account</strong> for chat in production, or set <code style="font-size:11px;">CHAT_ALLOW_PUBLIC=1</code> locally for anonymous chat.
-      </p>
-      <textarea id="chatInput" class="form-input" style="min-height:72px;font-size:13px;resize:vertical;letter-spacing:0;" rows="3" placeholder="e.g. What’s the 5-day outlook for Apple?"></textarea>
-      <button type="button" class="run-btn" id="chatSend" style="margin-top:10px;">Ask assistant</button>
-      <div id="chatOut" style="display:none;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--text2);line-height:1.55;max-height:180px;overflow-y:auto;white-space:pre-wrap;border-left:2px solid var(--accent);padding-left:10px;"></div>
-    </div>
-
-    <div class="sidebar-section">
-      <div class="sidebar-heading">Model Details</div>
-      <div class="model-rows">
-        <div class="model-row">
-          <span class="model-key">Algorithm</span>
-          <span class="model-val">HAR volatility</span>
-        </div>
-        <div class="model-row">
-          <span class="model-key">Inputs</span>
-          <span class="model-val">1d / 5d / 22d range vol</span>
-        </div>
-        <div class="model-row">
-          <span class="model-key">Ranges</span>
-          <span class="model-val">Calibrated 80% / 95%</span>
-        </div>
-        <div class="model-row">
-          <span class="model-key">Price data</span>
-          <span class="model-val">Stooq / Yahoo</span>
-        </div>
-        <div class="model-row">
-          <span class="model-key">Sentiment</span>
-          <span class="model-val">Not used (no next-day signal)</span>
-        </div>
-        <div class="model-row">
-          <span class="model-key">Max horizon</span>
-          <span class="model-val" id="modelMaxHorizonLabel">7 days (guest)</span>
+  <!-- ===================================================================
+       VIEW 1: LANDING PAGE
+  =================================================================== -->
+  <section class="view active" id="viewLanding">
+    <header class="lp-header">
+      <div class="lp-header-inner">
+        <button type="button" class="brand" id="lpBrandBtn">
+          <span class="brand-mark">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+          </span>
+          <span class="brand-name">MarketPulse</span>
+        </button>
+        <nav class="lp-nav">
+          <a href="#methodology">Methodology</a>
+          <a href="#about">Who I Am</a>
+        </nav>
+        <div class="lp-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="lpSignInBtn">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+            Sign in
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" id="lpLaunchBtn">
+            Open Workspace
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
         </div>
       </div>
-    </div>
+    </header>
 
-    </div>
-
-    <div class="sb-panel" id="sbWatchlist" data-sb="watchlist">
-      <div class="sidebar-section">
-        <div class="sidebar-heading">Add symbol</div>
-        <div class="form-field">
-          <label class="form-label" for="wlAddInput">Ticker</label>
-          <input id="wlAddInput" class="form-input" type="text" maxlength="10" placeholder="NVDA" autocomplete="off" spellcheck="false" />
-        </div>
-        <button type="button" class="run-btn" id="wlAddBtn">Add to watchlist</button>
-        <div class="error-msg" id="wlAddErr" style="margin-top:10px;"></div>
-      </div>
-      <div class="sidebar-section">
-        <div class="sidebar-heading">Quick run</div>
-        <p style="font-size:12px;color:var(--text3);line-height:1.55;font-weight:300;">
-          Select a row in the main panel and use <strong style="font-weight:500;color:var(--text2);">Run forecast</strong> from the Forecast tab, or click <em>Forecast</em> in the table.
-        </p>
-      </div>
-    </div>
-
-    <div class="sb-panel" id="sbHistory" data-sb="history">
-      <div class="sidebar-section">
-        <div class="sidebar-heading">Saved runs</div>
-        <p style="font-size:12px;color:var(--text3);line-height:1.55;font-weight:300;">
-          Each successful forecast while signed in is stored in your Supabase project for this account.
-        </p>
-        <button type="button" class="run-btn" id="histRefreshBtn" style="margin-top:12px;">Refresh list</button>
-      </div>
-    </div>
-
-    <div class="sb-panel" id="sbAccount" data-sb="account">
-      <div class="sidebar-section">
-        <div class="sidebar-heading">Access</div>
-        <p style="font-size:12px;color:var(--text3);line-height:1.55;font-weight:300;">
-          Signed-in users get higher daily limits and longer horizons. Tier is stored on your <code style="font-size:11px;">profiles</code> row (default <code style="font-size:11px;">free</code>).
-        </p>
-      </div>
-    </div>
-
-  </aside>
-
-  <div class="sidebar-resizer" id="sidebarResizer" aria-hidden="true" title="Drag to resize sidebar"></div>
-
-  <main class="main-content">
-
-    <div class="app-tab-main active" id="panelForecast" data-panel="forecast">
-
-    <div class="state-empty" id="stateEmpty">
-      <div class="empty-rule"></div>
-      <div class="empty-headline">No forecast on record.</div>
-      <div class="empty-deck">
-        Enter a ticker symbol on the left and choose a horizon to see how far the price is likely to move.
-      </div>
-    </div>
-
-    <div class="state-loading" id="stateLoading">
-      <div class="loading-symbol" id="loadSymbol">—</div>
-      <div class="loading-progress"><div class="loading-fill"></div></div>
-      <div class="loading-label">Fetching data · Fitting volatility model</div>
-    </div>
-
-    <div class="state-results" id="stateResults">
-
-      <div class="results-masthead">
+    <main class="lp-main">
+      <section class="lp-hero">
         <div>
-          <div class="results-ticker" id="resTicker">—</div>
-          <div class="results-subline">
-            Last close &nbsp;<strong id="resClose">—</strong>
+          <div class="eyebrow">HAR Volatility Engine</div>
+          <h1 class="lp-title">Calibrated price ranges, without directional guesswork.</h1>
+          <p class="lp-sub">
+            MarketPulse fits a per-stock Heterogeneous Autoregressive (HAR) volatility model on up to 10 years of daily OHLC history to project empirical 80% and 95% price cones over 1 to 30 trading days.
+          </p>
+          <div class="lp-cta-row">
+            <button type="button" class="btn btn-accent" id="lpHeroLaunch">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+              Launch MarketPulse
+            </button>
+            <button type="button" class="btn btn-ghost" id="lpHeroAuth">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+              Sign in / Create account
+            </button>
+          </div>
+          <div class="lp-proof">
+            <span><strong>474</strong> S&amp;P 500 stocks out-of-sample</span>
+            <span><strong>81.6%</strong> 80% cone coverage</span>
+            <span><strong>86%</strong> beat EWMA (p &lt; 0.005)</span>
           </div>
         </div>
-        <div class="results-source" id="resSource">—</div>
-      </div>
 
-      <div class="stat-strip">
-        <div class="stat-cell">
-          <div class="stat-label">Expected daily move</div>
-          <div class="stat-value" id="resDailyVol">—</div>
-          <div class="stat-sub">1 standard deviation, next session</div>
+        <div class="lp-cone-card">
+          <div class="lp-cone-head">
+            <strong>CALIBRATED CONE · HAR(1, 5, 22)</strong>
+            <span>80% / 95% BANDS</span>
+          </div>
+          <svg viewBox="0 0 360 175" style="width:100%;height:auto;display:block;">
+            <line x1="24" y1="30" x2="320" y2="30" stroke="#e2dfd7" stroke-width="1"/>
+            <line x1="24" y1="88" x2="320" y2="88" stroke="#e2dfd7" stroke-width="1"/>
+            <line x1="24" y1="146" x2="320" y2="146" stroke="#e2dfd7" stroke-width="1"/>
+            <polygon points="36,88 120,62 210,42 308,22 308,154 210,134 120,114 36,88" fill="rgba(15,81,50,0.09)"/>
+            <polygon points="36,88 120,71 210,58 308,45 308,131 210,118 120,105 36,88" fill="rgba(15,81,50,0.22)"/>
+            <line x1="36" y1="88" x2="308" y2="88" stroke="#111110" stroke-width="1.5" stroke-dasharray="4 4"/>
+            <circle cx="36" cy="88" r="4" fill="#0f5132" stroke="#ffffff" stroke-width="1.5"/>
+            <text x="314" y="26" font-family="DM Mono, monospace" font-size="9" fill="#8f8c84">95%</text>
+            <text x="314" y="49" font-family="DM Mono, monospace" font-size="9" fill="#0f5132">80%</text>
+            <text x="314" y="91" font-family="DM Mono, monospace" font-size="9" fill="#111110">t₀</text>
+          </svg>
+          <div class="lp-cone-meta">
+            <div><span>Estimator</span><strong>Garman-Klass</strong></div>
+            <div><span>Center Line</span><strong>Last Close</strong></div>
+            <div><span>Horizons</span><strong>1–30 Days</strong></div>
+          </div>
         </div>
-        <div class="stat-cell">
-          <div class="stat-label" id="resRange80Label">80% range</div>
-          <div class="stat-value" id="resRange80">—</div>
-          <div class="stat-sub">Holds the close about 4 times in 5</div>
+      </section>
+
+      <section class="lp-section" id="methodology">
+        <div class="lp-section-head">
+          <h2>How MarketPulse works</h2>
+          <p>Built on verifiable volatility structure rather than black-box price targets.</p>
         </div>
-        <div class="stat-cell">
-          <div class="stat-label" id="resRange95Label">95% range</div>
-          <div class="stat-value" id="resRange95">—</div>
-          <div class="stat-sub">Holds the close about 19 times in 20</div>
+        <div class="lp-grid-3">
+          <div class="lp-card">
+            <div class="lp-card-num">01 / VARIANCE</div>
+            <h3>Garman-Klass + Overnight Gap</h3>
+            <p>Each trading day's realized variance combines the overnight open-to-close gap with the Garman-Klass OHLC range estimator, filtering out zero-volume placeholder quotes.</p>
+          </div>
+          <div class="lp-card">
+            <div class="lp-card-num">02 / MODEL</div>
+            <h3>Per-Stock HAR(1, 5, 22)</h3>
+            <p>OLS regresses forward h-day log variance on 1-day, 5-day, and 22-day realized variance with lognormal bias correction—capturing volatility clustering across regimes.</p>
+          </div>
+          <div class="lp-card">
+            <div class="lp-card-num">03 / CALIBRATION</div>
+            <h3>Empirical Price Cones</h3>
+            <p>Frozen quantiles from out-of-sample development tests scale forecast variance into 80% and 95% price bands around the last close—honest risk bounds, zero hype.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="lp-section" id="about">
+        <div class="lp-section-head">
+          <h2>Who I am</h2>
+          <p>The person behind MarketPulse and why this exists.</p>
+        </div>
+        <div class="founder-grid">
+          <div>
+            <div class="founder-id">
+              <div class="founder-avatar">HP</div>
+              <div>
+                <div class="founder-name">Hari Patel</div>
+                <div class="founder-role">Creator · MarketPulse</div>
+              </div>
+            </div>
+            <p class="muted-copy">
+              Software builder focused on quantitative tooling, statistical validation, and transparent financial interfaces.
+            </p>
+            <div class="founder-links">
+              <a class="btn btn-ghost btn-sm" href="https://github.com/haripatel788/MarketPulse" target="_blank" rel="noopener">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+                GitHub Repo
+              </a>
+              <button type="button" class="btn btn-primary btn-sm" id="lpAboutLaunch">
+                Open MarketPulse
+              </button>
+            </div>
+          </div>
+          <div class="founder-copy">
+            <p>
+              Most retail stock apps promise directional predictions that fail basic statistical tests against a naive random walk. When I benchmarked a 27-feature random forest and LLM news sentiment across hundreds of S&amp;P 500 tickers, neither beat "tomorrow equals today" on price direction.
+            </p>
+            <p>
+              Volatility, however, is genuinely forecastable. MarketPulse was built to surface what the data actually supports: calibrated expected-move ranges so you can size risk clearly, track watchlists, and interrogate forecasts through an assistant wired directly to the engine.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="lp-footer">
+      <span>© 2026 MarketPulse · Built by Hari Patel</span>
+      <span>FastAPI · scikit-learn · Supabase · Groq</span>
+    </footer>
+  </section>
+
+  <!-- ===================================================================
+       VIEW 2: SIGN IN / CREATE ACCOUNT PAGE
+  =================================================================== -->
+  <section class="view" id="viewAuth">
+    <div class="auth-shell">
+      <div class="auth-topbar">
+        <button type="button" class="btn btn-quiet btn-sm" id="authBackLanding">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          Overview
+        </button>
+        <button type="button" class="brand" id="authBrandBtn">
+          <span class="brand-mark">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+          </span>
+          <span class="brand-name">MarketPulse</span>
+        </button>
+      </div>
+
+      <div class="auth-card">
+        <div class="auth-card-head">
+          <h1 id="authHeading">Sign in to MarketPulse</h1>
+          <p id="authSubheading">Access saved watchlists, forecast history, and extended horizons.</p>
+        </div>
+
+        <div class="notice notice-muted" id="authDisabled" style="display:none;">
+          Authentication is not configured on this server. Set <code style="font-family:var(--mono);font-size:11px;">SUPABASE_URL</code> and <code style="font-family:var(--mono);font-size:11px;">SUPABASE_ANON_KEY</code>, then reload.
+        </div>
+
+        <div id="authSignedOut">
+          <div class="auth-mode-switch">
+            <button type="button" class="auth-mode-btn active" id="modeSignInBtn">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+              Sign in
+            </button>
+            <button type="button" class="auth-mode-btn" id="modeSignUpBtn">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+              Create account
+            </button>
+          </div>
+
+          <div class="field">
+            <label for="accEmail">Email</label>
+            <input id="accEmail" class="input" type="email" autocomplete="username" placeholder="name@domain.com" />
+          </div>
+          <div class="field">
+            <label for="accPassword">Password</label>
+            <input id="accPassword" class="input" type="password" autocomplete="current-password" placeholder="Minimum 8 characters" />
+          </div>
+
+          <div class="notice" id="accErr" style="display:none;"></div>
+
+          <div class="auth-row">
+            <button type="button" class="btn btn-primary btn-full" id="accSignIn">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+              Sign in
+            </button>
+            <button type="button" class="btn btn-accent btn-full" id="accSignUp" style="display:none;">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+              Create account
+            </button>
+          </div>
+
+          <div id="accOauthWrap">
+            <div class="auth-divider" id="accOauthDivider">or continue with</div>
+            <div class="auth-row" id="accOauthRow">
+              <button type="button" class="btn btn-ghost" id="accGoogleBtn" style="flex:1;">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 3"/></svg>
+                Google
+              </button>
+              <button type="button" class="btn btn-ghost" id="accGithubBtn" style="flex:1;">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+                GitHub
+              </button>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-quiet btn-sm btn-full" id="accForgotBtn" style="margin-top:14px;">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+            Reset password via email
+          </button>
+          <div class="notice notice-muted" id="accForgotMsg" style="display:none;margin-top:10px;margin-bottom:0;"></div>
         </div>
       </div>
 
-      <div class="chart-section">
-        <div class="chart-label">Price range · dark band 80% · light band 95% · dashed line is the last close (no direction forecast)</div>
-        <svg class="chart-svg" id="chartSVG"></svg>
+      <div class="auth-foot">
+        <span>Secured by Supabase JWT</span>
+        <button type="button" class="btn btn-quiet btn-sm" id="authGuestBtn">
+          Continue as guest
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
       </div>
+    </div>
+  </section>
 
-      <div class="table-section">
-        <div class="table-heading" id="tableHeading">—</div>
-        <table class="forecast-tbl">
-          <thead>
-            <tr>
-              <th style="width:40px">#</th>
-              <th>Date</th>
-              <th>Day</th>
-              <th>Expected move</th>
-              <th style="text-align:right">Low (80%)</th>
-              <th style="text-align:right">High (80%)</th>
-              <th style="text-align:right">Low (95%)</th>
-              <th style="text-align:right">High (95%)</th>
-            </tr>
-          </thead>
-          <tbody id="forecastBody"></tbody>
-        </table>
+  <!-- ===================================================================
+       VIEW 3: MARKETPULSE WORKSPACE
+  =================================================================== -->
+  <section class="view" id="viewApp">
+    <div class="ticker-bar">
+      <div class="ticker-label">MARKETS</div>
+      <div class="ticker-scroll-wrap">
+        <div class="ticker-scroll" id="tickerScroll"></div>
       </div>
-
-      <div class="disclaimer">
-        For informational purposes only. Not financial advice. This tool does not predict direction. In testing, no model beat "tomorrow = today" for the price itself. It forecasts how far the price is likely to move, using a per-stock HAR volatility model. In a one-time test on 474 S&amp;P 500 stocks it was not used to build, the 80% ranges held the actual close 81–82% of the time at 1, 5, and 20 days.
-      </div>
-
     </div>
 
+    <header class="app-header">
+      <div class="app-header-left">
+        <button type="button" class="brand" id="appBrandBtn" title="Back to MarketPulse Overview">
+          <span class="brand-mark">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+          </span>
+          <span class="brand-name">MarketPulse</span>
+        </button>
+
+        <nav class="masthead-nav" id="mainNav">
+          <button type="button" class="nav-tab active" data-tab="forecast">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Forecast
+          </button>
+          <button type="button" class="nav-tab" data-tab="watchlist">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            Watchlist
+          </button>
+          <button type="button" class="nav-tab" data-tab="history">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            History
+          </button>
+          <button type="button" class="nav-tab" data-tab="account">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            Account
+          </button>
+        </nav>
+      </div>
+
+      <div class="app-header-right">
+        <span class="status-pill"><span class="status-dot"></span><span id="marketStatus">US equities</span></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="headerAuthBtn">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          <span id="headerAuthLabel">Sign in</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <!-- Forecast sidebar -->
+        <div class="sb-panel active" id="sbForecast" data-sb="forecast">
+          <div>
+            <div class="panel-title">Instrument</div>
+            <div class="field">
+              <label for="symbolInput">Ticker Symbol</label>
+              <input id="symbolInput" class="input input-mono" type="text" maxlength="10" placeholder="AAPL" value="AAPL" />
+              <div class="quick-tickers">
+                <button type="button" class="chip-btn" data-quick="SPY">SPY</button>
+                <button type="button" class="chip-btn" data-quick="AAPL">AAPL</button>
+                <button type="button" class="chip-btn" data-quick="NVDA">NVDA</button>
+                <button type="button" class="chip-btn" data-quick="MSFT">MSFT</button>
+                <button type="button" class="chip-btn" data-quick="QQQ">QQQ</button>
+              </div>
+            </div>
+
+            <div class="field" style="margin-top:16px;">
+              <div class="horizon-head">
+                <label for="horizonRange" style="margin:0;">Horizon</label>
+                <span class="horizon-val"><span id="horizonNum">7</span> trading days</span>
+              </div>
+              <input id="horizonRange" type="range" min="1" max="7" value="7" />
+              <div class="range-ticks" id="rangeTicks"></div>
+              <div class="range-note" id="rangeNote"></div>
+            </div>
+
+            <div class="notice" id="errorMsg" style="display:none;"></div>
+            <button type="button" class="btn btn-accent btn-full" id="runBtn">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              Run Forecast
+            </button>
+          </div>
+
+          <hr class="sb-divider" />
+
+          <div class="chat-box">
+            <div class="panel-title" style="margin-bottom:0;">Quant Assistant</div>
+            <textarea id="chatInput" class="chat-input" placeholder="Ask about a ticker's volatility regime or expected move..."></textarea>
+            <button type="button" class="btn btn-ghost btn-sm btn-full" id="chatSend">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              Ask Assistant
+            </button>
+            <div class="chat-out" id="chatOut" style="display:none;"></div>
+          </div>
+
+          <hr class="sb-divider" />
+
+          <div style="font-family:var(--mono);font-size:11px;color:var(--ink-3);display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;justify-content:space-between;"><span>MODEL</span><span style="color:var(--ink);">HAR(1,5,22)</span></div>
+            <div style="display:flex;justify-content:space-between;"><span>BANDS</span><span style="color:var(--ink);">80% / 95%</span></div>
+            <div style="display:flex;justify-content:space-between;"><span>MAX HORIZON</span><span id="modelMaxHorizonLabel" style="color:var(--ink);">7 days</span></div>
+          </div>
+        </div>
+
+        <!-- Watchlist sidebar -->
+        <div class="sb-panel" id="sbWatchlist" data-sb="watchlist">
+          <div class="panel-title">Add Symbol</div>
+          <div class="field">
+            <label for="wlAddInput">Ticker</label>
+            <input id="wlAddInput" class="input input-mono" type="text" maxlength="10" placeholder="NVDA" />
+          </div>
+          <div class="notice" id="wlAddErr" style="display:none;"></div>
+          <button type="button" class="btn btn-primary btn-full" id="wlAddBtn">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add to Watchlist
+          </button>
+        </div>
+
+        <!-- History sidebar -->
+        <div class="sb-panel" id="sbHistory" data-sb="history">
+          <div class="panel-title">Saved Runs</div>
+          <p class="muted-copy">Forecasts executed while signed in are recorded automatically.</p>
+          <button type="button" class="btn btn-ghost btn-full" id="histRefreshBtn">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            Refresh List
+          </button>
+        </div>
+
+        <!-- Account sidebar -->
+        <div class="sb-panel" id="sbAccount" data-sb="account">
+          <div class="panel-title">Session &amp; Access</div>
+          <p class="muted-copy">Signed-in users unlock Watchlists, Forecast History, Assistant Q&amp;A, and longer horizons.</p>
+          <span style="font-family:var(--mono);font-size:11px;color:var(--ink-3);" id="mastheadDate"></span>
+        </div>
+      </aside>
+
+      <div class="sidebar-resizer" id="sidebarResizer"></div>
+
+      <main class="main-stage">
+        <!-- FORECAST MAIN -->
+        <div class="app-tab-main active" id="panelForecast" data-panel="forecast">
+          <div class="state-box" id="stateEmpty">
+            <h2>Volatility &amp; Price-Range Engine</h2>
+            <p>Select a ticker and horizon on the left to compute its HAR volatility forecast and calibrated 80% / 95% cones.</p>
+            <div class="spec-strip">
+              <span>Garman-Klass + Gap Variance</span>
+              <span>HAR(1, 5, 22)</span>
+              <span>Calibrated 80% / 95% Cones</span>
+            </div>
+          </div>
+
+          <div class="state-box" id="stateLoading" style="display:none;">
+            <div class="spinner"></div>
+            <h2>Computing volatility cone…</h2>
+            <p>Fetching daily OHLC history and fitting HAR regressions for <strong id="loadSymbol">AAPL</strong>.</p>
+          </div>
+
+          <div class="results-stack" id="stateResults" style="display:none;">
+            <div class="res-header">
+              <div>
+                <div class="res-symbol" id="resTicker">AAPL</div>
+                <div class="res-source" id="resSource">Yahoo Finance</div>
+              </div>
+              <div class="res-price-wrap">
+                <div class="kpi-label" style="margin-bottom:2px;">Last Close</div>
+                <div class="res-price" id="resClose">$0.00</div>
+              </div>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <div class="kpi-label">1-Day Expected Move</div>
+                <div class="kpi-val" id="resDailyVol">—</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label" id="resRange80Label">80% Range</div>
+                <div class="kpi-val" id="resRange80">—</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label" id="resRange95Label">95% Range</div>
+                <div class="kpi-val" id="resRange95">—</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Center Line</div>
+                <div class="kpi-val">Last Close (0% drift)</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>Calibrated Price Cone</h3>
+                <div class="legend">
+                  <span><i style="background:rgba(15,81,50,0.22);"></i>80% band</span>
+                  <span><i style="background:rgba(15,81,50,0.09);"></i>95% band</span>
+                </div>
+              </div>
+              <svg id="chartSVG"></svg>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3 id="tableHeading">Daily Range Schedule</h3>
+              </div>
+              <div style="overflow-x:auto;">
+                <table class="data-tbl">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Date</th>
+                      <th>Day</th>
+                      <th>1σ Move</th>
+                      <th>80% Low</th>
+                      <th>80% High</th>
+                      <th>95% Low</th>
+                      <th>95% High</th>
+                    </tr>
+                  </thead>
+                  <tbody id="forecastBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- WATCHLIST MAIN -->
+        <div class="app-tab-main" id="panelWatchlist" data-panel="watchlist">
+          <div class="page-head">
+            <h2>Watchlist</h2>
+            <p>Track core tickers and jump directly into a HAR forecast.</p>
+          </div>
+          <div class="notice notice-muted" id="watchlistGate" style="display:none;">Sign in to manage your saved watchlist.</div>
+          <div class="card" id="watchlistEmpty" style="display:none;">
+            <p class="muted-copy">Your watchlist is empty. Add a symbol from the left rail.</p>
+          </div>
+          <div class="card" id="watchlistTable" style="display:none;padding:0;overflow:hidden;">
+            <table class="data-tbl">
+              <thead>
+                <tr><th>Symbol</th><th>Added</th><th style="text-align:right;">Actions</th></tr>
+              </thead>
+              <tbody id="watchlistBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- HISTORY MAIN -->
+        <div class="app-tab-main" id="panelHistory" data-panel="history">
+          <div class="page-head">
+            <h2>Forecast History</h2>
+            <p>Audit log of volatility runs executed while authenticated.</p>
+          </div>
+          <div class="notice notice-muted" id="historyGate" style="display:none;">Sign in to view your saved forecast history.</div>
+          <div class="card" id="historyEmpty" style="display:none;">
+            <p class="muted-copy">No saved forecasts yet. Run one from the Forecast tab while signed in.</p>
+          </div>
+          <div class="card" id="historyTable" style="display:none;padding:0;overflow:hidden;">
+            <table class="data-tbl">
+              <thead>
+                <tr><th>Run Time</th><th>Symbol</th><th>Horizon</th><th>Last Close</th><th>Naive 1d MAE</th></tr>
+              </thead>
+              <tbody id="historyBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ACCOUNT MAIN (SIGNED IN) -->
+        <div class="app-tab-main" id="panelAccount" data-panel="account">
+          <div class="page-head">
+            <h2>Account</h2>
+            <p>Manage your profile, password, session, and access tier.</p>
+          </div>
+
+          <div id="authSignedIn" style="display:none;">
+            <div class="account-grid">
+              <div class="card">
+                <div class="panel-title">Identity &amp; Tier</div>
+                <p style="font-family:var(--mono);font-size:13px;font-weight:500;margin-bottom:10px;" id="accEmailLine"></p>
+                <div class="auth-row" style="margin-bottom:14px;">
+                  <span class="badge badge-accent" id="accTierBadge">tier</span>
+                  <span class="badge" id="accEmailVerifiedBadge">Email · unverified</span>
+                  <button type="button" class="btn btn-ghost btn-sm" id="accResendVerify">Resend verification</button>
+                </div>
+                <div class="notice notice-muted" id="accVerifyMsg" style="display:none;"></div>
+
+                <div class="field" style="margin-top:14px;">
+                  <label for="accDisplayName">Display name</label>
+                  <input id="accDisplayName" class="input" type="text" maxlength="60" placeholder="Your name" />
+                </div>
+                <div class="notice notice-muted" id="accProfileMsg" style="display:none;"></div>
+                <button type="button" class="btn btn-primary btn-sm" id="accSaveProfile">Save profile</button>
+
+                <p style="margin-top:18px;font-family:var(--mono);font-size:11px;color:var(--ink-3);" id="accSessionMeta"></p>
+                <p style="margin-top:8px;font-size:12.5px;color:var(--ink-2);" id="accLimitsLine"></p>
+
+                <div class="auth-row" style="margin-top:18px;">
+                  <button type="button" class="btn btn-danger btn-sm" id="accSignOut">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    Sign out
+                  </button>
+                  <button type="button" class="btn btn-danger btn-sm" id="accSignOutAll">Sign out all devices</button>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="panel-title">Security</div>
+                <div class="field">
+                  <label for="accNewPassword">New password</label>
+                  <input id="accNewPassword" class="input" type="password" minlength="8" placeholder="Minimum 8 characters" />
+                </div>
+                <div class="field">
+                  <label for="accConfirmPassword">Confirm new password</label>
+                  <input id="accConfirmPassword" class="input" type="password" minlength="8" placeholder="Repeat password" />
+                </div>
+                <div class="notice notice-muted" id="accPwMsg" style="display:none;"></div>
+                <button type="button" class="btn btn-ghost btn-sm" id="accChangePassword">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  Update password
+                </button>
+              </div>
+            </div>
+
+            <div class="card" id="accAdminTools" style="display:none;margin-top:20px;max-width:860px;">
+              <div class="card-head">
+                <h3 style="display:inline-flex;align-items:center;gap:8px;">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  Admin Controls
+                </h3>
+                <button type="button" class="btn btn-ghost btn-sm" id="accAdminRefresh">Refresh users</button>
+              </div>
+              <div class="notice notice-muted" id="accAdminMsg" style="display:none;"></div>
+              <table class="data-tbl" id="accAdminTable" style="display:none;">
+                <thead><tr><th>Email</th><th>Tier</th><th>Action</th></tr></thead>
+                <tbody id="accAdminBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </main>
     </div>
 
-    <div class="app-tab-main" id="panelWatchlist" data-panel="watchlist">
-      <div class="page-intro">
-        <h2>Watchlist</h2>
-        <p>Track tickers you care about. Add symbols from the sidebar, remove with the button on each row, or jump straight into a forecast.</p>
-      </div>
-      <div class="table-section" style="flex:1;padding-top:20px;">
-        <div class="muted-panel" id="watchlistGate" style="display:none;padding-top:0;">
-          Sign in on the <strong>Account</strong> tab and ensure the server has Supabase keys configured to use watchlists.
-        </div>
-        <table class="data-tbl" id="watchlistTable" style="display:none;">
-          <thead>
-            <tr>
-              <th>Symbol</th>
-              <th>Added</th>
-              <th style="text-align:right">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="watchlistBody"></tbody>
-        </table>
-        <p class="muted-panel" id="watchlistEmpty" style="display:none;padding-top:12px;">No symbols yet. Add one from the sidebar.</p>
-      </div>
-    </div>
-
-    <div class="app-tab-main" id="panelHistory" data-panel="history">
-      <div class="page-intro">
-        <h2>Forecast history</h2>
-        <p>Read-only log of forecasts you generated while authenticated. Data lives in Supabase table <code style="font-size:11px;">forecasts</code>.</p>
-      </div>
-      <div class="table-section" style="flex:1;padding-top:20px;">
-        <div class="muted-panel" id="historyGate" style="display:none;padding-top:0;">
-          Sign in on the <strong>Account</strong> tab to load saved forecasts.
-        </div>
-        <table class="data-tbl" id="historyTable" style="display:none;">
-          <thead>
-            <tr>
-              <th>When (UTC)</th>
-              <th>Symbol</th>
-              <th>Hz</th>
-              <th>Last close</th>
-              <th>MAE</th>
-            </tr>
-          </thead>
-          <tbody id="historyBody"></tbody>
-        </table>
-        <p class="muted-panel" id="historyEmpty" style="display:none;padding-top:12px;">No saved forecasts yet. Run one from the Forecast tab while signed in.</p>
-      </div>
-    </div>
-
-    <div class="app-tab-main" id="panelAccount" data-panel="account">
-      <div class="page-intro">
-        <h2>Account</h2>
-        <p>Supabase Auth handles passwords. The API never sees your password—only your session JWT on each request.</p>
-      </div>
-      <div class="auth-stack" id="authDisabled" style="display:none;">
-        <p class="muted-panel" style="padding:0;">The host has not exposed Supabase browser keys. Add <code style="font-size:11px;">SUPABASE_URL</code> and <code style="font-size:11px;">SUPABASE_ANON_KEY</code> to the server environment, then reload.</p>
-      </div>
-      <div class="auth-stack" id="authSignedOut">
-        <div class="form-field">
-          <label class="form-label" for="accEmail">Email</label>
-          <input id="accEmail" class="form-input" type="email" autocomplete="username" placeholder="you@example.com" style="text-transform:none;font-size:15px;" />
-        </div>
-        <div class="form-field">
-          <label class="form-label" for="accPassword">Password</label>
-          <input id="accPassword" class="form-input" type="password" autocomplete="current-password" placeholder="••••••••" style="text-transform:none;font-size:15px;" />
-        </div>
-        <div class="error-msg" id="accErr" style="display:none;"></div>
-        <div class="auth-row">
-          <button type="button" class="run-btn" id="accSignIn" style="flex:1;min-width:120px;">Sign in</button>
-          <button type="button" class="ghost-btn" id="accSignUp" style="flex:1;min-width:120px;">Create account</button>
-        </div>
-        <div class="auth-row" id="accOauthRow" style="margin-top:8px;">
-          <button type="button" class="ghost-btn" id="accGoogleBtn" style="flex:1;min-width:120px;">Continue with Google</button>
-          <button type="button" class="ghost-btn" id="accGithubBtn" style="flex:1;min-width:120px;">Continue with GitHub</button>
-        </div>
-        <button type="button" class="ghost-btn" id="accForgotBtn" style="margin-top:12px;width:100%;">Forgot password</button>
-        <div class="error-msg" id="accForgotMsg" style="display:none;margin-top:10px;"></div>
-      </div>
-      <div class="auth-stack" id="authSignedIn" style="display:none;">
-        <p style="font-family:var(--mono);font-size:12px;color:var(--text2);" id="accEmailLine"></p>
-        <span class="tier-badge" id="accTierBadge">tier</span>
-        <div class="auth-row">
-          <span class="tier-badge" id="accEmailVerifiedBadge">Email · unverified</span>
-          <button type="button" class="ghost-btn" id="accResendVerify" style="min-width:160px;">Resend verification</button>
-        </div>
-        <div class="error-msg" id="accVerifyMsg" style="display:none;margin-top:8px;"></div>
-        <div class="form-field" style="margin-top:16px;">
-          <label class="form-label" for="accDisplayName">Display name</label>
-          <input id="accDisplayName" class="form-input" type="text" maxlength="60" placeholder="How your name appears" style="text-transform:none;font-size:15px;" />
-        </div>
-        <div class="error-msg" id="accProfileMsg" style="display:none;margin-top:8px;"></div>
-        <button type="button" class="ghost-btn" id="accSaveProfile" style="margin-top:10px;">Save profile</button>
-        <div class="form-field" style="margin-top:18px;">
-          <label class="form-label" for="accNewPassword">New password</label>
-          <input id="accNewPassword" class="form-input" type="password" minlength="8" placeholder="At least 8 characters" style="text-transform:none;font-size:15px;" />
-        </div>
-        <div class="form-field">
-          <label class="form-label" for="accConfirmPassword">Confirm new password</label>
-          <input id="accConfirmPassword" class="form-input" type="password" minlength="8" placeholder="Retype password" style="text-transform:none;font-size:15px;" />
-        </div>
-        <div class="error-msg" id="accPwMsg" style="display:none;margin-top:8px;"></div>
-        <button type="button" class="ghost-btn" id="accChangePassword" style="margin-top:10px;">Change password</button>
-        <p style="margin-top:14px;font-family:var(--mono);font-size:11px;color:var(--text3);" id="accSessionMeta"></p>
-        <p style="margin-top:16px;font-size:13px;color:var(--text3);line-height:1.6;font-weight:300;" id="accLimitsLine"></p>
-        <div class="auth-row" style="margin-top:20px;">
-          <button type="button" class="ghost-btn danger" id="accSignOut" style="flex:1;min-width:140px;">Sign out this device</button>
-          <button type="button" class="ghost-btn danger" id="accSignOutAll" style="flex:1;min-width:140px;">Sign out all devices</button>
-        </div>
-        <div id="accAdminTools" style="display:none;margin-top:24px;border-top:1px solid var(--rule2);padding-top:16px;">
-          <div class="sidebar-heading" style="margin-bottom:12px;">Admin tools</div>
-          <button type="button" class="ghost-btn" id="accAdminRefresh" style="width:100%;margin-bottom:10px;">Refresh users</button>
-          <div class="error-msg" id="accAdminMsg" style="display:none;margin-bottom:10px;"></div>
-          <table class="data-tbl" id="accAdminTable" style="display:none;">
-            <thead><tr><th>Email</th><th>Tier</th><th>Action</th></tr></thead>
-            <tbody id="accAdminBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-  </main>
-</div>
-
-<footer>
-  <div class="footer-col">
-    <div class="footer-line">
-      &copy; 2026 MarketPulse &nbsp;&middot;&nbsp;
-      Built by <a href="https://haripatel788.github.io/" target="_blank" rel="noopener">Hari Patel</a>
-    </div>
-    <div class="footer-line">
-      UI built with <a href="https://claude.ai" target="_blank" rel="noopener">Claude</a>
-    </div>
-  </div>
-  <div class="footer-col footer-right">
-    <div class="footer-line">FastAPI &nbsp;&middot;&nbsp; scikit-learn &nbsp;&middot;&nbsp; Groq API</div>
-    <div class="footer-line">Data: Stooq &nbsp;&middot;&nbsp; Yahoo Finance &nbsp;&middot;&nbsp; NewsAPI</div>
-  </div>
-</footer>
+    <footer class="app-footer">
+      <span>MarketPulse · Built by Hari Patel</span>
+      <span>HAR Volatility Engine · Stooq / Yahoo Finance</span>
+    </footer>
+  </section>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script type="module">
-  const createClient = window.supabase.createClient;
+  const createClient = window.supabase?.createClient;
 
   let bootstrap = /** @type {any} */ (null);
-  let supa = /** @type {ReturnType<typeof createClient> | null} */ (null);
+  let supa = /** @type {any} */ (null);
   let accessToken = /** @type {string | null} */ (null);
   let profile = /** @type {any} */ (null);
   let sessionInfo = /** @type {{ issuedAt: string | null, expiresAt: string | null }} */ ({ issuedAt: null, expiresAt: null });
   let recoveryMode = false;
   let currentTab = 'forecast';
+  let currentView = 'landing';
+  let authMode = 'signin';
   const SIDEBAR_WIDTH_KEY = 'marketpulse.sidebarWidth';
+
+  function setView(view) {
+    currentView = view;
+    document.getElementById('viewLanding').classList.toggle('active', view === 'landing');
+    document.getElementById('viewAuth').classList.toggle('active', view === 'auth');
+    document.getElementById('viewApp').classList.toggle('active', view === 'app');
+    if (view === 'app' && lastChartArgs && getComputedStyle(document.getElementById('stateResults')).display !== 'none') {
+      drawChart(...lastChartArgs);
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    const isUp = mode === 'signup';
+    document.getElementById('modeSignInBtn').classList.toggle('active', !isUp);
+    document.getElementById('modeSignUpBtn').classList.toggle('active', isUp);
+    document.getElementById('accSignIn').style.display = isUp ? 'none' : 'inline-flex';
+    document.getElementById('accSignUp').style.display = isUp ? 'inline-flex' : 'none';
+    document.getElementById('authHeading').textContent = isUp ? 'Create your account' : 'Sign in to MarketPulse';
+    document.getElementById('authSubheading').textContent = isUp
+      ? 'Unlock saved watchlists, forecast history, and 14-day horizons.'
+      : 'Access saved watchlists, forecast history, and extended horizons.';
+    document.getElementById('accErr').style.display = 'none';
+  }
+
+  document.getElementById('modeSignInBtn').addEventListener('click', () => setAuthMode('signin'));
+  document.getElementById('modeSignUpBtn').addEventListener('click', () => setAuthMode('signup'));
+
+  // Landing & navigation buttons
+  document.getElementById('lpBrandBtn').addEventListener('click', () => setView('landing'));
+  document.getElementById('lpLaunchBtn').addEventListener('click', () => { setView('app'); switchTab('forecast'); });
+  document.getElementById('lpHeroLaunch').addEventListener('click', () => { setView('app'); switchTab('forecast'); });
+  document.getElementById('lpAboutLaunch').addEventListener('click', () => { setView('app'); switchTab('forecast'); });
+  document.getElementById('lpSignInBtn').addEventListener('click', () => { setAuthMode('signin'); setView('auth'); });
+  document.getElementById('lpHeroAuth').addEventListener('click', () => { setAuthMode('signin'); setView('auth'); });
+  document.getElementById('authBackLanding').addEventListener('click', () => setView('landing'));
+  document.getElementById('authBrandBtn').addEventListener('click', () => setView('landing'));
+  document.getElementById('authGuestBtn').addEventListener('click', () => { setView('app'); switchTab('forecast'); });
+  document.getElementById('appBrandBtn').addEventListener('click', () => setView('landing'));
+  document.getElementById('headerAuthBtn').addEventListener('click', () => {
+    if (accessToken) {
+      setView('app');
+      switchTab('account');
+    } else {
+      setAuthMode('signin');
+      setView('auth');
+    }
+  });
+
+  document.querySelectorAll('[data-quick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      symbolInput.value = btn.getAttribute('data-quick') || 'AAPL';
+      normalizeTickerField();
+      runForecast();
+    });
+  });
 
   function toSessionInfo(session) {
     if (!session) return { issuedAt: null, expiresAt: null };
@@ -1218,7 +1667,7 @@
   }
 
   function applySidebarWidth(width) {
-    const clamped = Math.max(260, Math.min(620, Math.round(width)));
+    const clamped = Math.max(280, Math.min(540, Math.round(width)));
     document.documentElement.style.setProperty('--sidebar-width', `${clamped}px`);
     return clamped;
   }
@@ -1264,14 +1713,12 @@
     const et = new Date(now.toLocaleString('en-US', { timeZone: 'America/New_York' }));
     const day = et.getDay();
     if (day === 0 || day === 6) {
-      el.textContent = 'Weekend (US equities)';
+      el.textContent = 'Weekend · Closed';
       return;
     }
     const mins = et.getHours() * 60 + et.getMinutes();
-    const open = 9 * 60 + 30;
-    const close = 16 * 60;
-    if (mins >= open && mins < close) el.textContent = 'US regular session (ET)';
-    else el.textContent = 'Outside US regular session (ET)';
+    if (mins >= 9 * 60 + 30 && mins < 16 * 60) el.textContent = 'US Regular Session';
+    else el.textContent = 'After Hours (ET)';
   })();
 
   async function loadTape() {
@@ -1280,12 +1727,12 @@
     try {
       const res = await fetch('/api/quotes');
       if (res.ok) quotes = (await res.json()).quotes || [];
-    } catch { /* leave the tape empty and say so below */ }
+    } catch { /* leave tape empty below */ }
     wrap.innerHTML = '';
     if (!quotes.length) {
       const el = document.createElement('div');
       el.className = 'ticker-item';
-      el.textContent = 'Live prices unavailable right now';
+      el.textContent = 'Live quotes unavailable';
       wrap.appendChild(el);
       return;
     }
@@ -1309,7 +1756,7 @@
       const scope = d.scope || '';
       const retrySec = Number(d.retry_after_seconds || 0);
       if (scope === 'predict_daily_public') {
-        return 'Daily guest forecast limit reached (3/day). Sign in on the Account tab for higher limits, or try again tomorrow.';
+        return 'Daily guest forecast limit reached (3/day). Sign in for higher limits, or try again tomorrow.';
       }
       if (retrySec > 0) {
         const mins = Math.ceil(retrySec / 60);
@@ -1319,7 +1766,7 @@
     }
     if (typeof d === 'string') {
       if (d === 'Unable to load data for this ticker right now.') {
-        return 'Market data is unavailable for that ticker right now. Double-check the symbol (e.g. AAPL, MSFT, SPY) or try another ticker.';
+        return 'Market data is unavailable for that ticker right now. Verify the symbol (e.g. AAPL, MSFT, SPY).';
       }
       return d;
     }
@@ -1345,9 +1792,9 @@
       profile = null;
       recoveryMode = false;
       sessionInfo = { issuedAt: null, expiresAt: null };
-      switchTab('account');
       renderAccountPanel();
       applyHorizonLimits();
+      setView('auth');
     }
     return res;
   }
@@ -1385,7 +1832,7 @@
       : [...new Set([0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(1 + f * (max - 1))))];
     document.getElementById('rangeTicks').innerHTML = ticks.map((t) => `<span>${t}</span>`).join('');
     document.getElementById('rangeNote').textContent = max < 30
-      ? (accessToken ? `Your plan allows up to ${max} days.` : `Guests: up to ${max} days. Sign in for longer horizons.`)
+      ? (accessToken ? `Plan limit: up to ${max} days.` : `Guest limit: ${max} days. Sign in for longer horizons.`)
       : '';
   }
 
@@ -1413,25 +1860,32 @@
     document.getElementById('authSignedOut').style.display = authOn && !accessToken ? 'block' : 'none';
     document.getElementById('authSignedIn').style.display = authOn && accessToken ? 'block' : 'none';
     const oauthCfg = bootstrap?.oauth || {};
-    document.getElementById('accGoogleBtn').style.display = oauthCfg.google ? 'inline-block' : 'none';
-    document.getElementById('accGithubBtn').style.display = oauthCfg.github ? 'inline-block' : 'none';
-    document.getElementById('accOauthRow').style.display = (oauthCfg.google || oauthCfg.github) ? 'flex' : 'none';
+    document.getElementById('accGoogleBtn').style.display = oauthCfg.google ? 'inline-flex' : 'none';
+    document.getElementById('accGithubBtn').style.display = oauthCfg.github ? 'inline-flex' : 'none';
+    const hasOauth = !!(oauthCfg.google || oauthCfg.github);
+    document.getElementById('accOauthRow').style.display = hasOauth ? 'flex' : 'none';
+    document.getElementById('accOauthDivider').style.display = hasOauth ? 'flex' : 'none';
+
+    const hdrLabel = document.getElementById('headerAuthLabel');
     if (accessToken && profile) {
+      hdrLabel.textContent = profile.display_name || profile.email || 'Account';
       document.getElementById('accEmailLine').textContent = profile.email || profile.id || '—';
       document.getElementById('accTierBadge').textContent = `Tier · ${profile.tier || 'free'}`;
       const verified = !!profile.email_verified;
       document.getElementById('accEmailVerifiedBadge').textContent = verified ? 'Email · verified' : 'Email · unverified';
-      document.getElementById('accResendVerify').style.display = verified ? 'none' : 'inline-block';
+      document.getElementById('accResendVerify').style.display = verified ? 'none' : 'inline-flex';
       document.getElementById('accDisplayName').value = profile.display_name || '';
       const issued = sessionInfo.issuedAt ? new Date(sessionInfo.issuedAt).toLocaleString() : '—';
       const exp = sessionInfo.expiresAt ? new Date(sessionInfo.expiresAt).toLocaleString() : '—';
       const recLabel = recoveryMode ? ' · Recovery session active' : '';
-      document.getElementById('accSessionMeta').textContent = `Session issued: ${issued} · Expires: ${exp}${recLabel}`;
+      document.getElementById('accSessionMeta').textContent = `Issued: ${issued} · Expires: ${exp}${recLabel}`;
       const L = profile.limits || {};
       const reset = profile.forecasts_today_reset || '—';
       document.getElementById('accLimitsLine').textContent =
-        `Forecast runs today: ${profile.forecasts_today ?? 0} / ${L.forecasts_per_day ?? '—'} (counter date: ${reset}). Max horizon: ${L.max_horizon ?? '—'} trading days.`;
+        `Runs today: ${profile.forecasts_today ?? 0} / ${L.forecasts_per_day ?? '—'} (reset: ${reset}). Max horizon: ${L.max_horizon ?? '—'} trading days.`;
       document.getElementById('accAdminTools').style.display = profile.tier === 'admin' ? 'block' : 'none';
+    } else {
+      hdrLabel.textContent = 'Sign in';
     }
   }
 
@@ -1455,7 +1909,7 @@
     items.forEach((u) => {
       const tr = document.createElement('tr');
       const current = String(u.tier || 'free');
-      tr.innerHTML = `<td>${u.email || u.id}</td><td><select data-uid="${u.id}" class="form-input" style="font-size:12px;padding:6px 8px;text-transform:none;"><option value="free"${current === 'free' ? ' selected' : ''}>free</option><option value="pro"${current === 'pro' ? ' selected' : ''}>pro</option><option value="admin"${current === 'admin' ? ' selected' : ''}>admin</option></select></td><td><button type="button" class="ghost-btn admin-save" data-uid="${u.id}">Save</button></td>`;
+      tr.innerHTML = `<td>${u.email || u.id}</td><td><select data-uid="${u.id}" class="input" style="height:30px;font-size:12px;padding:0 8px;"><option value="free"${current === 'free' ? ' selected' : ''}>free</option><option value="pro"${current === 'pro' ? ' selected' : ''}>pro</option><option value="admin"${current === 'admin' ? ' selected' : ''}>admin</option></select></td><td><button type="button" class="btn btn-ghost btn-sm admin-save" data-uid="${u.id}">Save</button></td>`;
       body.appendChild(tr);
     });
     body.querySelectorAll('.admin-save').forEach((b) => {
@@ -1480,6 +1934,11 @@
   }
 
   function switchTab(tab) {
+    if (tab === 'account' && !accessToken) {
+      setAuthMode('signin');
+      setView('auth');
+      return;
+    }
     currentTab = tab;
     document.querySelectorAll('.nav-tab').forEach((btn) => {
       btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
@@ -1535,7 +1994,7 @@
     const n = lows.length;
     if (!n) return;
     const W = Math.max(svg.clientWidth, 320);
-    const H = svg.clientHeight || 220;
+    const H = svg.clientHeight || 240;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const padL = 64, padR = 112, padT = 14, padB = 26;
     const mn = Math.min(lastClose, ...lows95);
@@ -1554,11 +2013,11 @@
       return el;
     };
     const money = (v) => `$${v.toFixed(2)}`;
-    const font = { style: 'font-family: var(--mono); font-size: 10px', fill: '#8a877f' };
+    const font = { style: 'font-family: var(--mono); font-size: 10px', fill: '#8f8c84' };
 
     for (let k = 0; k <= 4; k++) {
       const v = lo + (k / 4) * (hi - lo);
-      add('line', { x1: padL, x2: W - padR, y1: py(v), y2: py(v), stroke: '#e3e0d9', 'stroke-width': 1 });
+      add('line', { x1: padL, x2: W - padR, y1: py(v), y2: py(v), stroke: '#e2dfd7', 'stroke-width': 1 });
       add('text', { ...font, x: padL - 8, y: py(v) + 3, 'text-anchor': 'end' }, money(v));
     }
 
@@ -1567,21 +2026,21 @@
       const lower = [lastClose, ...los].map((v, i) => `${px(i)},${py(v)}`).reverse();
       add('polygon', { points: [...upper, ...lower].join(' '), fill });
     };
-    band(lows95, highs95, 'rgba(26,58,92,0.08)');
-    band(lows, highs, 'rgba(26,58,92,0.20)');
+    band(lows95, highs95, 'rgba(15,81,50,0.09)');
+    band(lows, highs, 'rgba(15,81,50,0.22)');
 
     add('line', {
       x1: px(0), x2: px(n), y1: py(lastClose), y2: py(lastClose),
-      stroke: '#1a3a5c', 'stroke-width': 1.5, 'stroke-dasharray': '5,4',
+      stroke: '#111110', 'stroke-width': 1.5, 'stroke-dasharray': '5,4',
     });
-    add('circle', { cx: px(0), cy: py(lastClose), r: 4, fill: '#1a3a5c', stroke: 'white', 'stroke-width': 1.5 });
+    add('circle', { cx: px(0), cy: py(lastClose), r: 4, fill: '#0f5132', stroke: 'white', 'stroke-width': 1.5 });
 
     const endLabels = [
-      { v: highs95[n - 1], label: `95% ${money(highs95[n - 1])}`, color: '#8a877f' },
-      { v: highs[n - 1], label: `80% ${money(highs[n - 1])}`, color: '#1a3a5c' },
-      { v: lastClose, label: `Now ${money(lastClose)}`, color: '#1a3a5c' },
-      { v: lows[n - 1], label: `80% ${money(lows[n - 1])}`, color: '#1a3a5c' },
-      { v: lows95[n - 1], label: `95% ${money(lows95[n - 1])}`, color: '#8a877f' },
+      { v: highs95[n - 1], label: `95% ${money(highs95[n - 1])}`, color: '#8f8c84' },
+      { v: highs[n - 1], label: `80% ${money(highs[n - 1])}`, color: '#0f5132' },
+      { v: lastClose, label: `Now ${money(lastClose)}`, color: '#111110' },
+      { v: lows[n - 1], label: `80% ${money(lows[n - 1])}`, color: '#0f5132' },
+      { v: lows95[n - 1], label: `95% ${money(lows95[n - 1])}`, color: '#8f8c84' },
     ];
     let prevY = -Infinity;
     endLabels.forEach((e) => {
@@ -1658,7 +2117,6 @@
         const lo95 = lows95[i] != null ? fmt(lows95[i]) : '—';
         const hi95 = highs95[i] != null ? fmt(highs95[i]) : '—';
         const tr = document.createElement('tr');
-        tr.style.animationDelay = `${Math.min(i * 0.04, 0.28)}s`;
         tr.innerHTML = `
           <td class="tbl-num">${String(i + 1).padStart(2, '0')}</td>
           <td>${label}</td>
@@ -1697,7 +2155,7 @@
     if (!text) return;
     out.style.display = 'block';
     if (!accessToken && !bootstrap?.chat?.allow_public) {
-      out.textContent = 'Chat requires sign-in on the Account tab (or CHAT_ALLOW_PUBLIC=1 for local demos).';
+      out.textContent = 'Sign in to use the MarketPulse Assistant.';
       return;
     }
     out.textContent = 'Thinking…';
@@ -1714,7 +2172,7 @@
       out.textContent = j.reply || '(empty reply)';
     } catch (e) {
       out.textContent = e.name === 'AbortError'
-        ? 'Chat request timed out after 25s. Try a shorter prompt or try again.'
+        ? 'Chat request timed out after 25s. Try a shorter prompt.'
         : String(e.message || e);
     } finally {
       clearTimeout(timer);
@@ -1737,7 +2195,7 @@
     const r = await apiFetch('/api/watchlist');
     const j = await r.json().catch(() => null);
     if (r.status === 503) {
-      gate.textContent = 'Watchlist requires Supabase on the server (URL + service role) and a signed-in user.';
+      gate.textContent = 'Watchlist is temporarily unavailable (check Supabase permissions).';
       gate.style.display = 'block';
       return;
     }
@@ -1759,8 +2217,8 @@
         <td class="sym-cell">${row.symbol}</td>
         <td>${added}</td>
         <td style="text-align:right">
-          <button type="button" class="ghost-btn wl-run" data-sym="${row.symbol}">Forecast</button>
-          <button type="button" class="ghost-btn danger wl-remove" data-sym="${row.symbol}">Remove</button>
+          <button type="button" class="btn btn-ghost btn-sm wl-run" data-sym="${row.symbol}">Forecast</button>
+          <button type="button" class="btn btn-danger btn-sm wl-remove" data-sym="${row.symbol}">Remove</button>
         </td>`;
       body.appendChild(tr);
     });
@@ -1798,7 +2256,7 @@
     const r = await apiFetch('/api/forecasts/history');
     const j = await r.json().catch(() => null);
     if (r.status === 503) {
-      gate.textContent = 'History requires Supabase on the server.';
+      gate.textContent = 'Forecast history is temporarily unavailable (check Supabase permissions).';
       gate.style.display = 'block';
       return;
     }
@@ -1818,7 +2276,7 @@
       const when = row.created_at ? new Date(row.created_at).toLocaleString() : '—';
       const mae = row.model_mae != null ? Number(row.model_mae).toFixed(3) : '—';
       const lc = row.last_close != null ? `$${Number(row.last_close).toFixed(2)}` : '—';
-      tr.innerHTML = `<td>${when}</td><td class="sym-cell">${row.symbol}</td><td>${row.horizon}</td><td>${lc}</td><td>${mae}</td>`;
+      tr.innerHTML = `<td>${when}</td><td class="sym-cell">${row.symbol}</td><td>${row.horizon}d</td><td>${lc}</td><td>${mae}</td>`;
       body.appendChild(tr);
     });
   }
@@ -1830,14 +2288,15 @@
   document.getElementById('wlAddBtn').addEventListener('click', async () => {
     const err = document.getElementById('wlAddErr');
     err.style.display = 'none';
-    const sym = normalizeTickerInput(wlInput.value).trim();
+    const sym = normalizeTickerInput(wlInput.value);
+    wlInput.value = sym;
     if (!sym) {
       err.textContent = 'Enter a symbol.';
       err.style.display = 'block';
       return;
     }
     if (!accessToken) {
-      err.textContent = 'Sign in on the Account tab first.';
+      err.textContent = 'Sign in first to save symbols.';
       err.style.display = 'block';
       return;
     }
@@ -1867,6 +2326,8 @@
       err.style.display = 'block';
       return;
     }
+    setView('app');
+    switchTab('forecast');
   });
 
   document.getElementById('accSignUp').addEventListener('click', async () => {
@@ -1881,8 +2342,11 @@
       err.style.display = 'block';
       return;
     }
-    if (data.session) err.style.display = 'none';
-    else {
+    if (data.session) {
+      err.style.display = 'none';
+      setView('app');
+      switchTab('forecast');
+    } else {
       err.textContent = 'Check your email to confirm the account, then sign in.';
       err.style.display = 'block';
     }
@@ -1894,7 +2358,7 @@
     const email = document.getElementById('accEmail').value.trim();
     if (!supa) return;
     if (!email) {
-      msg.textContent = 'Enter your email first, then click Forgot password.';
+      msg.textContent = 'Enter your email above first, then click Reset password.';
       msg.style.display = 'block';
       return;
     }
@@ -1906,7 +2370,7 @@
       msg.style.display = 'block';
       return;
     }
-    msg.textContent = 'Password reset email sent. Open the link in your inbox, then set a new password here.';
+    msg.textContent = 'Password reset email sent. Open the link in your inbox to set a new password.';
     msg.style.display = 'block';
   });
 
@@ -1937,53 +2401,45 @@
   });
 
   document.getElementById('accSignOut').addEventListener('click', async () => {
-    if (supa) await supa.auth.signOut({ scope: 'local' });
+    if (supa) await supa.auth.signOut();
     accessToken = null;
     profile = null;
     recoveryMode = false;
     sessionInfo = { issuedAt: null, expiresAt: null };
-    applyHorizonLimits();
     renderAccountPanel();
+    applyHorizonLimits();
+    setView('landing');
   });
 
   document.getElementById('accSignOutAll').addEventListener('click', async () => {
-    if (!supa) return;
-    await supa.auth.signOut({ scope: 'global' });
+    if (supa) await supa.auth.signOut({ scope: 'global' });
     accessToken = null;
     profile = null;
     recoveryMode = false;
     sessionInfo = { issuedAt: null, expiresAt: null };
-    applyHorizonLimits();
     renderAccountPanel();
+    applyHorizonLimits();
+    setView('landing');
   });
 
   document.getElementById('accSaveProfile').addEventListener('click', async () => {
     const msg = document.getElementById('accProfileMsg');
-    const btn = document.getElementById('accSaveProfile');
     msg.style.display = 'none';
-    if (!accessToken) return;
-    const displayNameRaw = document.getElementById('accDisplayName').value.trim();
-    btn.disabled = true;
-    btn.textContent = 'Saving…';
-    try {
-      const r = await apiFetch('/api/users/me', {
-        method: 'PATCH',
-        body: JSON.stringify({ display_name: displayNameRaw || null }),
-      });
-      const j = await r.json().catch(() => null);
-      if (!r.ok || !j) throw new Error(formatApiError(j, r.status));
-      profile = j;
-      msg.textContent = 'Profile updated.';
+    const displayName = document.getElementById('accDisplayName').value.trim();
+    const r = await apiFetch('/api/users/me', {
+      method: 'PATCH',
+      body: JSON.stringify({ display_name: displayName || null }),
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok) {
+      msg.textContent = formatApiError(j, r.status);
       msg.style.display = 'block';
-      renderAccountPanel();
-      applyHorizonLimits();
-    } catch (e) {
-      msg.textContent = String(e.message || e);
-      msg.style.display = 'block';
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Save profile';
+      return;
     }
+    profile = j;
+    renderAccountPanel();
+    msg.textContent = 'Profile saved.';
+    msg.style.display = 'block';
   });
 
   document.getElementById('accChangePassword').addEventListener('click', async () => {
@@ -2011,7 +2467,7 @@
       document.getElementById('accNewPassword').value = '';
       document.getElementById('accConfirmPassword').value = '';
       recoveryMode = false;
-      msg.textContent = 'Password updated successfully.';
+      msg.textContent = 'Password updated.';
       msg.style.display = 'block';
       renderAccountPanel();
     } catch (e) {
@@ -2019,7 +2475,7 @@
       msg.style.display = 'block';
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Change password';
+      btn.textContent = 'Update password';
     }
   });
 
@@ -2070,7 +2526,8 @@
     } catch (err) {
       console.warn('Bootstrap request failed; continuing in offline-safe mode.', err);
     }
-    if (bootstrap.auth?.enabled) {
+
+    if (bootstrap.auth?.enabled && createClient) {
       supa = createClient(bootstrap.auth.supabase_url, bootstrap.auth.supabase_anon_key, {
         auth: { persistSession: true, autoRefreshToken: true },
       });
@@ -2082,6 +2539,7 @@
           if (window.location.hash && window.location.hash.includes('type=recovery')) {
             window.history.replaceState(null, '', window.location.pathname + window.location.search);
           }
+          setView('app');
           switchTab('account');
           const msg = document.getElementById('accPwMsg');
           msg.textContent = 'Recovery link verified. Set your new password below.';
@@ -2090,25 +2548,30 @@
           recoveryMode = false;
         }
         refreshProfile();
-        if (currentTab === 'watchlist') loadWatchlist();
-        if (currentTab === 'history') loadHistory();
-        if (currentTab === 'account') {
-          const verifyMsg = document.getElementById('accVerifyMsg');
-          if (event === 'USER_UPDATED' && verifyMsg && verifyMsg.style.display !== 'none') {
-            verifyMsg.textContent = 'Email/session updated.';
+        if (currentView === 'app') {
+          if (currentTab === 'watchlist') loadWatchlist();
+          if (currentTab === 'history') loadHistory();
+          if (currentTab === 'account') {
+            const verifyMsg = document.getElementById('accVerifyMsg');
+            if (event === 'USER_UPDATED' && verifyMsg && verifyMsg.style.display !== 'none') {
+              verifyMsg.textContent = 'Email/session updated.';
+            }
+            if (profile?.tier === 'admin') loadAdminUsers();
           }
-          if (profile?.tier === 'admin') loadAdminUsers();
         }
       });
       const { data: { session } } = await supa.auth.getSession();
       accessToken = session?.access_token ?? null;
       sessionInfo = toSessionInfo(session);
+      if (accessToken && !recoveryMode) {
+        setView('app');
+      }
     } else {
       supa = null;
       accessToken = null;
-      recoveryMode = false;
       sessionInfo = { issuedAt: null, expiresAt: null };
     }
+
     await refreshProfile();
     applyHorizonLimits();
     renderAccountPanel();
