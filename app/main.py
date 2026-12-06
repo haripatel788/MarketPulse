@@ -373,12 +373,16 @@ if os.path.isdir(FRONTEND_ASSETS):
     app.mount("/assets", StaticFiles(directory=FRONTEND_ASSETS), name="assets")
 
 
-@app.get("/")
-def root() -> FileResponse:
+@app.get("/", response_model=None)
+def root() -> FileResponse | Response:
     dist_index = os.path.join(FRONTEND_DIST, "index.html")
     if os.path.isfile(dist_index):
         return FileResponse(dist_index)
-    return FileResponse("public/index.html")
+    return Response(
+        "Frontend not built. Run `npm run build` in frontend/ (or `npm run dev` for development).",
+        status_code=503,
+        media_type="text/plain",
+    )
 
 
 @app.get("/favicon.ico")
