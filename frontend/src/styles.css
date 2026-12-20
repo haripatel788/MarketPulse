@@ -1500,6 +1500,10 @@ code {
   gap: 16px;
 }
 
+.compare-grid .card + .card {
+  margin-top: 0;
+}
+
 @media (max-width: 960px) {
   .compare-grid {
     grid-template-columns: 1fr;
