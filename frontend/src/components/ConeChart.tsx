@@ -15,11 +15,11 @@ export function ConeChart({ lastClose, lows, highs, lows95, highs95, dates, move
   const n = lows.length;
 
   const W = 760;
-  const H = 260;
-  const padL = 72;
-  const padR = 116;
-  const padT = 18;
-  const padB = 32;
+  const H = 280;
+  const padL = 82;
+  const padR = 136;
+  const padT = 20;
+  const padB = 34;
 
   const { lo, hi, yTicks } = useMemo(() => {
     const mn = Math.min(lastClose, ...lows95);
@@ -106,7 +106,7 @@ export function ConeChart({ lastClose, lows, highs, lows95, highs95, dates, move
               y={py(v) + 4}
               textAnchor="end"
               fontFamily="IBM Plex Mono, monospace"
-              fontSize="11"
+              fontSize="13"
               fill="#6e6d68"
             >
               {money(v)}
@@ -145,17 +145,17 @@ export function ConeChart({ lastClose, lows, highs, lows95, highs95, dates, move
             x={px(n) + 10}
             y={e.y}
             fontFamily="IBM Plex Mono, monospace"
-            fontSize="11"
+            fontSize="13"
             fill={e.color}
           >
             {e.label}
           </text>
         ))}
 
-        <text x={px(0)} y={H - 8} textAnchor="start" fontFamily="IBM Plex Mono, monospace" fontSize="11" fill="#6e6d68">
+        <text x={px(0)} y={H - 8} textAnchor="start" fontFamily="IBM Plex Mono, monospace" fontSize="13" fill="#6e6d68">
           Last close
         </text>
-        <text x={px(n)} y={H - 8} textAnchor="end" fontFamily="IBM Plex Mono, monospace" fontSize="11" fill="#6e6d68">
+        <text x={px(n)} y={H - 8} textAnchor="end" fontFamily="IBM Plex Mono, monospace" fontSize="13" fill="#6e6d68">
           {new Date(`${dates[n - 1]}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
         </text>
       </svg>

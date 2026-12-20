@@ -1039,7 +1039,7 @@ export function WorkspaceView({
           )}
 
           {activeTab === 'compare' && (
-            <div className="ws-panel-wrap">
+            <div className="ws-panel-wrap" style={{ maxWidth: 1400 }}>
               <div className="ws-panel-header">
                 <div>
                   <h2 className="ws-panel-title">Compare Tickers</h2>
