@@ -179,6 +179,10 @@ export function WorkspaceView({
   const [loadingSymbol, setLoadingSymbol] = useState('AAPL');
   const [forecastError, setForecastError] = useState('');
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
+  const [compareSymbol, setCompareSymbol] = useState('');
+  const [comparePrediction, setComparePrediction] = useState<PredictionResponse | null>(null);
+  const [compareLoading, setCompareLoading] = useState(false);
+  const [compareError, setCompareError] = useState('');
 
   const [chatInput, setChatInput] = useState('');
   const [chatOutput, setChatOutput] = useState('');
@@ -358,6 +362,31 @@ export function WorkspaceView({
     if (activeTab === 'watchlist') void loadWatchlist();
     if (activeTab === 'history') void loadHistory();
   }, [activeTab, loadWatchlist, loadHistory]);
+
+  async function runCompare(overrideSym?: string) {
+    const sym = normalizeTickerInput(overrideSym ?? compareSymbol);
+    setCompareSymbol(sym);
+    setCompareError('');
+    if (!sym) {
+      setCompareError('Enter a ticker symbol to compare.');
+      return;
+    }
+    setCompareLoading(true);
+    try {
+      const targetHorizon = prediction?.predicted_dates.length ?? horizon;
+      const res = await apiFetch('/api/predict', accessToken, onUnauthorized, {
+        method: 'POST',
+        body: JSON.stringify({ symbol: sym, horizon_days: targetHorizon }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) throw new Error(formatApiError(data, res.status));
+      setComparePrediction(data as PredictionResponse);
+    } catch (err) {
+      setCompareError(sanitizeForecastError((err as Error).message, sym));
+    } finally {
+      setCompareLoading(false);
+    }
+  }
 
   async function runForecast(overrideSym?: string) {
     const sym = normalizeTickerInput(overrideSym ?? symbol);
@@ -905,6 +934,100 @@ export function WorkspaceView({
                       dates={prediction.predicted_dates}
                       moves={prediction.expected_move_pct}
                     />
+                  </div>
+
+                  <div className="card">
+                    <div className="card-head">
+                      <h3 className="card-title">Compare side by side</h3>
+                      <div className="watchlist-add-row">
+                        <label htmlFor="compareTickerInput" className="sr-only">Ticker to compare</label>
+                        <input
+                          id="compareTickerInput"
+                          className="input input-sm"
+                          type="text"
+                          maxLength={10}
+                          placeholder="MSFT"
+                          value={compareSymbol}
+                          disabled={compareLoading}
+                          onChange={(e) => setCompareSymbol(e.target.value.toUpperCase())}
+                          onBlur={() => setCompareSymbol(normalizeTickerInput(compareSymbol))}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') void runCompare();
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={compareLoading}
+                          onClick={() => void runCompare()}
+                        >
+                          {compareLoading ? <span className="spinner" aria-hidden="true" /> : null}
+                          {compareLoading ? 'Loading…' : 'Compare'}
+                        </button>
+                        {comparePrediction && (
+                          <button
+                            type="button"
+                            className="btn btn-quiet btn-sm"
+                            onClick={() => { setComparePrediction(null); setCompareSymbol(''); setCompareError(''); }}
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    {compareError && <div className="notice" role="alert">{compareError}</div>}
+                    {comparePrediction && (
+                      <div className="table-scroll">
+                        <table className="data-tbl">
+                          <thead>
+                            <tr>
+                              <th>Metric</th>
+                              <th className="num">{prediction.symbol}</th>
+                              <th className="num">{comparePrediction.symbol}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <td className="muted">Last Close</td>
+                              <td className="num">{fmtMoney(prediction.last_close)}</td>
+                              <td className="num">{fmtMoney(comparePrediction.last_close)}</td>
+                            </tr>
+                            <tr>
+                              <td className="muted">1-Day Expected Move (1σ)</td>
+                              <td className="num" style={{ color: 'var(--accent)' }}>±{prediction.daily_vol_pct.toFixed(2)}%</td>
+                              <td className="num" style={{ color: 'var(--accent)' }}>±{comparePrediction.daily_vol_pct.toFixed(2)}%</td>
+                            </tr>
+                            <tr>
+                              <td className="muted">Volatility Regime (1Y)</td>
+                              <td className="num">
+                                {prediction.vol_regime ? `${prediction.vol_regime} (${Math.round(prediction.vol_percentile ?? 0)}th)` : '—'}
+                              </td>
+                              <td className="num">
+                                {comparePrediction.vol_regime ? `${comparePrediction.vol_regime} (${Math.round(comparePrediction.vol_percentile ?? 0)}th)` : '—'}
+                              </td>
+                            </tr>
+                            <tr>
+                              <td className="muted">80% Range · Day {prediction.predicted_dates.length}</td>
+                              <td className="num">
+                                {fmtMoney(prediction.predicted_price_low[prediction.predicted_dates.length - 1])} – {fmtMoney(prediction.predicted_price_high[prediction.predicted_dates.length - 1])}
+                              </td>
+                              <td className="num">
+                                {fmtMoney(comparePrediction.predicted_price_low[comparePrediction.predicted_dates.length - 1])} – {fmtMoney(comparePrediction.predicted_price_high[comparePrediction.predicted_dates.length - 1])}
+                              </td>
+                            </tr>
+                            <tr>
+                              <td className="muted">95% Range · Day {prediction.predicted_dates.length}</td>
+                              <td className="num">
+                                {fmtMoney(prediction.predicted_price_low_95[prediction.predicted_dates.length - 1])} – {fmtMoney(prediction.predicted_price_high_95[prediction.predicted_dates.length - 1])}
+                              </td>
+                              <td className="num">
+                                {fmtMoney(comparePrediction.predicted_price_low_95[comparePrediction.predicted_dates.length - 1])} – {fmtMoney(comparePrediction.predicted_price_high_95[comparePrediction.predicted_dates.length - 1])}
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </div>
 
                   <div className="card card-flush">
