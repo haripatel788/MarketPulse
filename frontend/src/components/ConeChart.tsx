@@ -8,10 +8,28 @@ interface ConeChartProps {
   highs95: number[];
   dates: string[];
   moves?: number[];
+  activeDayIdx?: number | null;
+  onHoverDay?: (idx: number | null) => void;
 }
 
-export function ConeChart({ lastClose, lows, highs, lows95, highs95, dates, moves = [] }: ConeChartProps) {
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+export function ConeChart({
+  lastClose,
+  lows,
+  highs,
+  lows95,
+  highs95,
+  dates,
+  moves = [],
+  activeDayIdx,
+  onHoverDay,
+}: ConeChartProps) {
+  const [internalHoverIdx, setInternalHoverIdx] = useState<number | null>(null);
+  const isControlled = activeDayIdx !== undefined;
+  const hoverIdx = isControlled ? activeDayIdx : internalHoverIdx;
+  const setHoverIdx = (idx: number | null) => {
+    if (onHoverDay) onHoverDay(idx);
+    if (!isControlled) setInternalHoverIdx(idx);
+  };
   const n = lows.length;
 
   const W = 760;

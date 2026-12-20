@@ -186,6 +186,7 @@ export function WorkspaceView({
   const [comparePredB, setComparePredB] = useState<PredictionResponse | null>(null);
   const [compareLoading, setCompareLoading] = useState(false);
   const [compareError, setCompareError] = useState('');
+  const [compareHoverIdx, setCompareHoverIdx] = useState<number | null>(null);
 
   const [chatInput, setChatInput] = useState('');
   const [chatOutput, setChatOutput] = useState('');
@@ -1193,6 +1194,8 @@ export function WorkspaceView({
                         highs95={comparePredA.predicted_price_high_95}
                         dates={comparePredA.predicted_dates}
                         moves={comparePredA.expected_move_pct}
+                        activeDayIdx={compareHoverIdx}
+                        onHoverDay={setCompareHoverIdx}
                       />
                     </div>
                     <div className="card">
@@ -1208,6 +1211,8 @@ export function WorkspaceView({
                         highs95={comparePredB.predicted_price_high_95}
                         dates={comparePredB.predicted_dates}
                         moves={comparePredB.expected_move_pct}
+                        activeDayIdx={compareHoverIdx}
+                        onHoverDay={setCompareHoverIdx}
                       />
                     </div>
                   </div>
