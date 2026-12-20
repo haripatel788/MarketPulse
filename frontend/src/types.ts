@@ -57,6 +57,8 @@ export interface PredictionResponse {
   model_mae: number;
   model_mae_pct: number;
   baseline_mae: number;
+  vol_percentile?: number | null;
+  vol_regime?: string | null;
 }
 
 export interface WatchlistItem {

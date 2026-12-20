@@ -3,6 +3,7 @@ import {
   Activity,
   Bookmark,
   Clock,
+  Download,
   Lock,
   LogIn,
   LogOut,
@@ -12,6 +13,7 @@ import {
   RefreshCw,
   Shield,
   User,
+  X,
 } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { apiFetch, formatApiError, normalizeTickerInput } from '../api';
@@ -49,6 +51,7 @@ interface WorkspaceViewProps {
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const QUICK_TICKERS = ['SPY', 'AAPL', 'NVDA', 'MSFT', 'QQQ'];
+const CHAT_NUDGE_INTERVAL_MS = 120000; // 2 minutes
 
 function getMarketStatusLabel(): string {
   const now = new Date();
@@ -74,6 +77,79 @@ function sanitizeForecastError(raw: string, sym: string): string {
     return `Market data for ${sym} is temporarily unavailable from the upstream feed. Try again in a moment.`;
   }
   return raw;
+}
+
+function renderInlineBold(text: string): React.ReactNode[] {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>;
+    }
+    return part;
+  });
+}
+
+function renderChatMarkdown(text: string): React.ReactNode {
+  const lines = text.split('\n');
+  const blocks: React.ReactNode[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i].trim();
+    if (!line) {
+      i += 1;
+      continue;
+    }
+
+    // Markdown pipe table
+    if (line.startsWith('|') && line.endsWith('|')) {
+      const tableLines: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        tableLines.push(lines[i].trim());
+        i += 1;
+      }
+      const rows = tableLines
+        .filter((l) => !/^\|[\s\-:|]+\|$/.test(l))
+        .map((l) => l.slice(1, -1).split('|').map((c) => c.trim()));
+      if (rows.length > 0) {
+        const [header, ...body] = rows;
+        blocks.push(
+          <div className="chat-md-table-wrap" key={`tbl-${i}`}>
+            <table className="chat-md-table">
+              <thead>
+                <tr>{header.map((h, hi) => <th key={hi}>{renderInlineBold(h)}</th>)}</tr>
+              </thead>
+              <tbody>
+                {body.map((r, ri) => (
+                  <tr key={ri}>{r.map((c, ci) => <td key={ci}>{renderInlineBold(c)}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          </div>,
+        );
+      }
+      continue;
+    }
+
+    // Bullet list
+    if (/^[-*]\s+/.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^[-*]\s+/, ''));
+        i += 1;
+      }
+      blocks.push(
+        <ul key={`ul-${i}`}>
+          {items.map((it, idx) => <li key={idx}>{renderInlineBold(it)}</li>)}
+        </ul>,
+      );
+      continue;
+    }
+
+    blocks.push(<p key={`p-${i}`}>{renderInlineBold(line)}</p>);
+    i += 1;
+  }
+
+  return <div className="chat-md">{blocks}</div>;
 }
 
 export function WorkspaceView({
@@ -108,6 +184,20 @@ export function WorkspaceView({
   const [chatOutput, setChatOutput] = useState('');
   const [chatError, setChatError] = useState('');
   const [chatBusy, setChatBusy] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [showNudge, setShowNudge] = useState(false);
+
+  // Periodic nudge tooltip when the assistant bubble is closed
+  useEffect(() => {
+    if (chatOpen) {
+      setShowNudge(false);
+      return;
+    }
+    const id = window.setInterval(() => {
+      setShowNudge(true);
+    }, CHAT_NUDGE_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, [chatOpen]);
 
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [watchlistLoading, setWatchlistLoading] = useState(false);
@@ -520,6 +610,32 @@ export function WorkspaceView({
 
   const tierLabel = accessToken && profile ? String(profile.tier || 'free') : 'guest';
   const fmtMoney = (v: number) => `$${Number(v).toFixed(2)}`;
+  const quoteBySymbol = useMemo(() => {
+    const map: Record<string, QuoteItem> = {};
+    quotes.forEach((q) => { map[q.symbol.toUpperCase()] = q; });
+    return map;
+  }, [quotes]);
+
+  function exportForecastCsv(pred: PredictionResponse) {
+    const header = ['Day', 'Date', 'ExpectedMovePct', 'Low80', 'High80', 'Low95', 'High95'];
+    const rows = pred.predicted_dates.map((dt, i) => [
+      String(i + 1),
+      dt,
+      Number(pred.expected_move_pct[i]).toFixed(3),
+      Number(pred.predicted_price_low[i]).toFixed(2),
+      Number(pred.predicted_price_high[i]).toFixed(2),
+      Number(pred.predicted_price_low_95[i]).toFixed(2),
+      Number(pred.predicted_price_high_95[i]).toFixed(2),
+    ]);
+    const csv = [header, ...rows].map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${pred.symbol}_${pred.predicted_dates.length}d_forecast.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="view">
@@ -722,6 +838,20 @@ export function WorkspaceView({
                       <div className="forecast-symbol-row">
                         <span className="forecast-symbol">{prediction.symbol}</span>
                         <span className="badge badge-accent">{prediction.predicted_dates.length}d horizon</span>
+                        {prediction.vol_regime && (
+                          <span
+                            className={`badge${
+                              prediction.vol_regime === 'Elevated'
+                                ? ' badge-danger'
+                                : prediction.vol_regime === 'Calm'
+                                  ? ' badge-positive'
+                                  : ''
+                            }`}
+                          >
+                            {prediction.vol_regime} vol
+                            {prediction.vol_percentile != null ? ` · ${Math.round(prediction.vol_percentile)}th pct` : ''}
+                          </span>
+                        )}
                       </div>
                       <div className="forecast-meta">
                         {prediction.data_source} · {prediction.model}
@@ -780,6 +910,14 @@ export function WorkspaceView({
                   <div className="card card-flush">
                     <div className="card-head" style={{ padding: '16px 20px', marginBottom: 0 }}>
                       <h3 className="card-title">{prediction.predicted_dates.length}-day schedule · {prediction.symbol}</h3>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => exportForecastCsv(prediction)}
+                      >
+                        <Download size={14} aria-hidden="true" />
+                        Export CSV
+                      </button>
                     </div>
                     <div className="table-scroll">
                       <table className="data-tbl">
@@ -877,14 +1015,22 @@ export function WorkspaceView({
                       <thead>
                         <tr>
                           <th>Symbol</th>
+                          <th className="num">Last</th>
+                          <th className="num">Day %</th>
                           <th>Added</th>
                           <th style={{ textAlign: 'right' }}>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {watchlist.map((row) => (
+                        {watchlist.map((row) => {
+                          const q = quoteBySymbol[row.symbol.toUpperCase()];
+                          return (
                           <tr key={row.id}>
                             <td className="mono" style={{ fontWeight: 500 }}>{row.symbol}</td>
+                            <td className="num">{q ? fmtMoney(q.price) : '—'}</td>
+                            <td className={`num${q ? (q.change >= 0 ? ' ticker-pos' : ' ticker-neg') : ''}`}>
+                              {q ? `${q.change >= 0 ? '+' : ''}${q.change_pct.toFixed(2)}%` : '—'}
+                            </td>
                             <td className="muted">{row.added_at ? new Date(row.added_at).toLocaleString() : '—'}</td>
                             <td style={{ textAlign: 'right' }}>
                               <div className="cell-actions">
@@ -906,7 +1052,8 @@ export function WorkspaceView({
                               </div>
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -1150,45 +1297,80 @@ export function WorkspaceView({
             </div>
           )}
         </main>
+      </div>
 
-        <aside className="ws-drawer" aria-label="Quant assistant">
-          <div className="card-head" style={{ marginBottom: 0 }}>
-            <span className="ws-drawer-title">
-              <MessageSquare size={15} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-              Assistant
-            </span>
-            <span className="badge">Tool-calling</span>
-          </div>
-          <p className="ws-drawer-desc">
-            Ask about expected moves, volatility regimes, or calibrated ranges for any US ticker.
-          </p>
-          <label htmlFor="assistantInput" className="sr-only">Question for assistant</label>
-          <textarea
-            id="assistantInput"
-            className="chat-input"
-            placeholder="What is AAPL's 5-day 80% price range?"
-            value={chatInput}
-            disabled={chatBusy}
-            onChange={(e) => setChatInput(e.target.value)}
-            onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                e.preventDefault();
-                void handleChatSend();
-              }
-            }}
-          />
-          {chatError && <div className="notice" role="alert" style={{ marginBottom: 0 }}>{chatError}</div>}
+      <div className="chat-fab-wrap">
+        {chatOpen && (
+          <section className="chat-popover" aria-label="Quant assistant">
+            <div className="card-head" style={{ marginBottom: 0 }}>
+              <span className="ws-drawer-title">
+                <MessageSquare size={15} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                Assistant
+              </span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <span className="badge">Tool-calling</span>
+                <button
+                  type="button"
+                  className="chat-close-btn"
+                  aria-label="Close assistant"
+                  onClick={() => setChatOpen(false)}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+            <p className="ws-drawer-desc">
+              Ask about expected moves, volatility regimes, or calibrated ranges for any US ticker.
+            </p>
+            <label htmlFor="assistantInput" className="sr-only">Question for assistant</label>
+            <textarea
+              id="assistantInput"
+              className="chat-input"
+              placeholder="What is AAPL's 5-day 80% price range?"
+              value={chatInput}
+              disabled={chatBusy}
+              onChange={(e) => setChatInput(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleChatSend();
+                }
+              }}
+            />
+            {chatError && <div className="notice" role="alert" style={{ marginBottom: 0 }}>{chatError}</div>}
+            <button
+              type="button"
+              className="btn btn-primary btn-sm btn-full"
+              disabled={chatBusy}
+              onClick={() => void handleChatSend()}
+            >
+              {chatBusy && <span className="spinner" aria-hidden="true" />}
+              {chatBusy ? 'Thinking…' : 'Ask assistant'}
+            </button>
+            {chatOutput && <div className="chat-out" role="status">{renderChatMarkdown(chatOutput)}</div>}
+          </section>
+        )}
+
+        <div className="chat-fab-row">
+          {!chatOpen && showNudge && (
+            <button
+              type="button"
+              className="chat-nudge"
+              onClick={() => { setShowNudge(false); setChatOpen(true); }}
+            >
+              Click me to ask about a stock
+            </button>
+          )}
           <button
             type="button"
-            className="btn btn-primary btn-sm btn-full"
-            disabled={chatBusy}
-            onClick={() => void handleChatSend()}
+            className="chat-fab"
+            aria-label={chatOpen ? 'Close assistant' : 'Open assistant'}
+            aria-expanded={chatOpen}
+            onClick={() => { setShowNudge(false); setChatOpen((v) => !v); }}
           >
-            {chatBusy && <span className="spinner" aria-hidden="true" />}
-            {chatBusy ? 'Thinking…' : 'Ask assistant'}
+            {chatOpen ? <X size={20} aria-hidden="true" /> : <MessageSquare size={20} aria-hidden="true" />}
           </button>
-          {chatOutput && <div className="chat-out" role="status">{chatOutput}</div>}
-        </aside>
+        </div>
       </div>
     </div>
   );

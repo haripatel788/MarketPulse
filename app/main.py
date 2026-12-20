@@ -108,6 +108,8 @@ class PredictionResponse(BaseModel):
     model_mae: float
     model_mae_pct: float
     baseline_mae: float
+    vol_percentile: float | None = None
+    vol_regime: str | None = None
 
 
 class NyseHolidayCalendar(AbstractHolidayCalendar):
@@ -306,6 +308,19 @@ def run_prediction(symbol: str, horizon_days: int) -> PredictionResponse:
         current_date = current_date + NYSE_BDAY
         dates.append(current_date.strftime("%Y-%m-%d"))
 
+    # Compute 1-year volatility percentile and regime from realized daily variance
+    vol_pct: float | None = None
+    vol_regime: str | None = None
+    try:
+        rv = daily_variance(raw_df).dropna().tail(252)
+        if len(rv) >= 20:
+            latest_rv = float(rv.iloc[-1])
+            pct = float((rv <= latest_rv).mean() * 100.0)
+            vol_pct = round(pct, 1)
+            vol_regime = "Calm" if pct < 30.0 else ("Elevated" if pct >= 70.0 else "Normal")
+    except Exception:
+        pass
+
     return PredictionResponse(
         symbol=sym,
         data_source=source,
@@ -322,6 +337,8 @@ def run_prediction(symbol: str, horizon_days: int) -> PredictionResponse:
         model_mae=round(mae, 4),
         model_mae_pct=round(mae_pct, 4),
         baseline_mae=round(mae, 4),
+        vol_percentile=vol_pct,
+        vol_regime=vol_regime,
     )
 
 
