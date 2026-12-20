@@ -9,14 +9,17 @@ from app.chat_service import run_chat_turn
 from app.security.audit import AuditEvent, audit_log
 from app.security.rate_limiter import enforce_chat_limits
 from app.security.sanitizer import sanitize_chat_message
-from app.tiers import effective_tier
+from app.tiers import TIER_LIMITS, effective_tier
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
+MAX_TOTAL_CHARS = 16000
+
 
 class ChatMessage(BaseModel):
-    role: str = Field(pattern="^(user|assistant|system)$")
-    content: str
+    # Clients may only send user/assistant turns; system prompt is server-controlled.
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(min_length=1, max_length=8000)
 
 
 class ChatRequest(BaseModel):
@@ -38,11 +41,13 @@ def chat_endpoint(
         )
 
     normalized: list[dict[str, Any]] = []
+    total_chars = 0
     for m in body.messages:
-        if m.role == "user":
-            normalized.append({"role": "user", "content": sanitize_chat_message(m.content)})
-        else:
-            normalized.append({"role": m.role, "content": (m.content or "")[:8000]})
+        content = sanitize_chat_message(m.content) if m.role == "user" else (m.content or "").strip()[:4000]
+        total_chars += len(content)
+        if total_chars > MAX_TOTAL_CHARS:
+            raise HTTPException(status_code=400, detail="Conversation is too long. Please shorten your messages.")
+        normalized.append({"role": m.role, "content": content})
 
     audit_log(
         AuditEvent.CHAT_MESSAGE,
@@ -50,5 +55,6 @@ def chat_endpoint(
         user_id=(user or {}).get("id"),
         details={"tier": tier},
     )
-    reply = run_chat_turn(normalized)
+    max_horizon = TIER_LIMITS.get(tier, TIER_LIMITS["free"])["max_horizon"]
+    reply = run_chat_turn(normalized, user=user, tier=tier, max_horizon=max_horizon)
     return {"reply": reply}

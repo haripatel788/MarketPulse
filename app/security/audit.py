@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import secrets
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
@@ -8,6 +9,7 @@ from typing import Any
 from fastapi import Request
 
 logger = logging.getLogger("marketpulse.audit")
+_FALLBACK_AUDIT_SECRET = secrets.token_bytes(32)
 
 
 class AuditEvent(str, Enum):
@@ -51,9 +53,11 @@ def audit_log(
     details: dict[str, Any] | None = None,
 ) -> None:
     import hashlib
+    import hmac
 
     ip = request.client.host if request.client else "unknown"
-    ip_hash = hashlib.sha256(ip.encode()).hexdigest()[:16]
+    secret = (os.getenv("AUDIT_HASH_SECRET") or "").encode() or _FALLBACK_AUDIT_SECRET
+    ip_hash = hmac.new(secret, ip.encode(), hashlib.sha256).hexdigest()[:16]
     rid = getattr(request.state, "request_id", None)
     entry = {
         "timestamp": datetime.now(timezone.utc).isoformat(),

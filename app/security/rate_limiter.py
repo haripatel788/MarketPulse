@@ -1,4 +1,7 @@
 import hashlib
+import hmac
+import os
+import secrets
 import time
 from collections import defaultdict
 from threading import Lock
@@ -6,6 +9,25 @@ from threading import Lock
 from fastapi import HTTPException, Request
 
 from app.security.audit import AuditEvent, audit_log
+
+_FALLBACK_HASH_SECRET = secrets.token_bytes(32)
+
+
+def _hash_ip(ip: str) -> str:
+    secret = (os.getenv("AUDIT_HASH_SECRET") or "").encode() or _FALLBACK_HASH_SECRET
+    return hmac.new(secret, (ip or "unknown").encode(), hashlib.sha256).hexdigest()[:16]
+
+
+def get_client_ip(request: Request) -> str:
+    """Only trust X-Forwarded-For when explicitly deployed behind a trusted proxy."""
+    if os.getenv("TRUST_PROXY_HEADERS", "").lower() in ("1", "true", "yes"):
+        forwarded = request.headers.get("x-forwarded-for", "")
+        if forwarded:
+            parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+            if parts:
+                # Use proxy-appended rightmost address by default to resist spoofing.
+                return parts[-1]
+    return request.client.host if request.client else "unknown"
 
 
 class RateLimiter:
@@ -17,12 +39,7 @@ class RateLimiter:
 
     @staticmethod
     def _client_key(request: Request) -> str:
-        forwarded = request.headers.get("x-forwarded-for", "")
-        if forwarded:
-            ip = forwarded.split(",")[0].strip()
-        else:
-            ip = request.client.host if request.client else "unknown"
-        return hashlib.sha256((ip or "unknown").encode()).hexdigest()[:16]
+        return _hash_ip(get_client_ip(request))
 
     def check(self, request: Request, scope: str, max_calls: int, window_seconds: int) -> None:
         key = f"{scope}:{self._client_key(request)}"

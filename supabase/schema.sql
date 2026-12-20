@@ -98,17 +98,131 @@ create table if not exists public.announcements (
 alter table public.profiles add column if not exists display_name text;
 
 alter table public.profiles enable row level security;
-create policy "profiles_select_own" on public.profiles for select using (auth.uid() = id);
-create policy "profiles_update_own" on public.profiles for update using (auth.uid() = id);
+drop policy if exists "profiles_select_own" on public.profiles;
+create policy "profiles_select_own" on public.profiles
+  for select using (auth.uid() = id);
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_update_own" on public.profiles
+  for update using (auth.uid() = id)
+  with check (auth.uid() = id);
+
+-- Prevent authenticated/anon clients from modifying privileged columns via PostgREST.
+create or replace function public.protect_profile_privileged_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if current_setting('role', true) in ('authenticated', 'anon') then
+    if new.tier is distinct from old.tier
+       or new.forecasts_today is distinct from old.forecasts_today
+       or new.forecasts_today_reset is distinct from old.forecasts_today_reset
+       or new.chat_messages_today is distinct from old.chat_messages_today
+       or new.chat_reset is distinct from old.chat_reset
+       or new.email is distinct from old.email then
+      raise exception 'Insufficient privileges to modify protected profile fields';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_protect_profile_privileged_fields on public.profiles;
+create trigger trg_protect_profile_privileged_fields
+  before update on public.profiles
+  for each row execute function public.protect_profile_privileged_fields();
 
 alter table public.watchlists enable row level security;
-create policy "watchlists_own" on public.watchlists for all using (auth.uid() = user_id);
+drop policy if exists "watchlists_own" on public.watchlists;
+create policy "watchlists_own" on public.watchlists
+  for all using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
 
 alter table public.forecasts enable row level security;
-create policy "forecasts_own" on public.forecasts for all using (auth.uid() = user_id);
+drop policy if exists "forecasts_own" on public.forecasts;
+create policy "forecasts_own" on public.forecasts
+  for all using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
 
 alter table public.chat_sessions enable row level security;
-create policy "chat_sessions_own" on public.chat_sessions for all using (auth.uid() = user_id);
+drop policy if exists "chat_sessions_own" on public.chat_sessions;
+create policy "chat_sessions_own" on public.chat_sessions
+  for all using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+alter table public.alerts enable row level security;
+drop policy if exists "alerts_own" on public.alerts;
+create policy "alerts_own" on public.alerts
+  for all using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+alter table public.portfolios enable row level security;
+drop policy if exists "portfolios_own" on public.portfolios;
+create policy "portfolios_own" on public.portfolios
+  for all using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- Server-only tables: RLS enabled with no public/authenticated policies (service_role only).
+alter table public.admin_settings enable row level security;
+alter table public.flagged_conversations enable row level security;
+
+-- Announcements: publicly readable only when active and unexpired; writes are service_role only.
+alter table public.announcements enable row level security;
+drop policy if exists "announcements_read_active" on public.announcements;
+create policy "announcements_read_active" on public.announcements
+  for select using (active = true and (expires_at is null or expires_at > now()));
+
+-- Atomic daily forecast usage increment to prevent quota race conditions.
+create or replace function public.increment_forecast_usage(p_user_id uuid, p_today date, p_limit int)
+returns table(allowed boolean, new_count int)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_count int;
+  v_reset date;
+begin
+  select forecasts_today, forecasts_today_reset
+    into v_count, v_reset
+    from public.profiles
+   where id = p_user_id
+   for update;
+
+  if not found then
+    return query select true, 0;
+    return;
+  end if;
+
+  if v_reset is null or v_reset <> p_today then
+    v_count := 1;
+    update public.profiles
+       set forecasts_today = v_count,
+           forecasts_today_reset = p_today,
+           last_active = now()
+     where id = p_user_id;
+    return query select true, v_count;
+    return;
+  end if;
+
+  if v_count >= p_limit then
+    return query select false, v_count;
+    return;
+  end if;
+
+  v_count := v_count + 1;
+  update public.profiles
+     set forecasts_today = v_count,
+         last_active = now()
+   where id = p_user_id;
+  return query select true, v_count;
+end;
+$$;
+
+-- Restrict atomic quota RPC to service_role only.
+revoke all on function public.increment_forecast_usage(uuid, date, int) from public, anon, authenticated;
+grant execute on function public.increment_forecast_usage(uuid, date, int) to service_role;
 
 -- Service role bypasses RLS; anon/authenticated clients use policies above.
 

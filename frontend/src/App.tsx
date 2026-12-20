@@ -20,6 +20,13 @@ function toSessionInfo(session: Session | null) {
   };
 }
 
+function viewFromHash(): AppView {
+  const h = window.location.hash;
+  if (h === '#terminal') return 'app';
+  if (h === '#auth') return 'auth';
+  return 'landing';
+}
+
 export function App() {
   const [bootstrap, setBootstrap] = useState<BootstrapResponse>(DEFAULT_BOOTSTRAP);
   const [supa, setSupa] = useState<SupabaseClient | null>(null);
@@ -31,8 +38,24 @@ export function App() {
   });
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [recoveryBanner, setRecoveryBanner] = useState('');
-  const [view, setView] = useState<AppView>('landing');
+  const [view, setViewState] = useState<AppView>(() => viewFromHash());
   const [tab, setTab] = useState<WorkspaceTab>('forecast');
+
+  const setView = useCallback((next: AppView) => {
+    setViewState(next);
+    const targetHash = next === 'app' ? '#terminal' : next === 'auth' ? '#auth' : '';
+    if (window.location.hash !== targetHash) {
+      window.history.pushState(null, '', targetHash ? `${window.location.pathname}${targetHash}` : window.location.pathname);
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setViewState(viewFromHash());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const handleUnauthorized = useCallback(() => {
     setAccessToken(null);
@@ -41,7 +64,7 @@ export function App() {
     setRecoveryBanner('');
     setSessionInfo({ issuedAt: null, expiresAt: null });
     setView('auth');
-  }, []);
+  }, [setView]);
 
   const refreshProfile = useCallback(async (tokenOverride?: string | null) => {
     const token = tokenOverride !== undefined ? tokenOverride : accessToken;
@@ -116,7 +139,9 @@ export function App() {
           setAccessToken(initialToken);
           setSessionInfo(toSessionInfo(sessData.session));
           await refreshProfile(initialToken);
-          if (initialToken) setView('app');
+          if (initialToken && viewFromHash() === 'landing') {
+            setView('app');
+          }
         }
       }
     }
@@ -129,10 +154,6 @@ export function App() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleTabChange(nextTab: WorkspaceTab) {
-    if (nextTab === 'account' && !accessToken) {
-      setView('auth');
-      return;
-    }
     setTab(nextTab);
   }
 

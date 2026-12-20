@@ -17,10 +17,19 @@ Repository: [github.com/haripatel788/MarketPulse](https://github.com/haripatel78
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 Open `http://localhost:8000`.
+
+### Frontend development
+
+```bash
+cd frontend
+npm install
+npm run dev     # Vite dev server with /api proxy to :8000
+npm run build   # Type-check and rebuild frontend/dist served by FastAPI
+```
 
 ## API
 
@@ -137,3 +146,15 @@ News sentiment (NewsAPI headlines scored by Llama 3.3 70B) was tested on 20 tick
 - It correlates with same-day returns (rank IC 0.19).
 - It does not correlate with next-day returns (rank IC 0.005, p = 0.59).
 - It is no longer applied to forecasts.
+
+## Open Source & License
+
+MarketPulse is free and open-source software licensed under the [MIT License](LICENSE).
+
+- Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+- Security reports — see [SECURITY.md](SECURITY.md).
+
+## Disclaimer
+
+MarketPulse is provided for educational and research purposes only. Nothing on this site or in its API output constitutes financial, investment, or trading advice.
+

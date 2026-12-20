@@ -20,16 +20,19 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "CSP_HEADER",
             (
                 "default-src 'self'; "
-                "script-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; "
-                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com; "
+                "script-src 'self'; "
+                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
                 "font-src 'self' https://fonts.gstatic.com; "
                 "img-src 'self' data:; "
-                "connect-src 'self' https://api.groq.com https://newsapi.org https://*.supabase.co wss://*.supabase.co; "
-                "frame-ancestors 'none'"
+                "connect-src 'self' https://*.supabase.co wss://*.supabase.co; "
+                "frame-ancestors 'none'; "
+                "base-uri 'self'; "
+                "form-action 'self'"
             ),
         )
         response.headers["Content-Security-Policy"] = csp
-        if os.getenv("ENABLE_HSTS", "").lower() in ("1", "true", "yes"):
+        env_name = (os.getenv("ENVIRONMENT") or "").lower()
+        if env_name in ("production", "prod") or os.getenv("ENABLE_HSTS", "").lower() in ("1", "true", "yes"):
             response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains; preload"
         for h in ("server", "x-powered-by"):
             if h in response.headers:

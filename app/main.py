@@ -292,9 +292,12 @@ def run_prediction(symbol: str, horizon_days: int) -> PredictionResponse:
         mae, mae_pct = naive_one_day_error(raw_df["close"].astype(float))
     except HTTPException:
         raise
-    except Exception as exc:
+    except ValueError as exc:
         logger.warning("predict failed: %s", exc)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("predict unexpected error")
+        raise HTTPException(status_code=500, detail="Unable to compute forecast right now.") from exc
 
     last_close = round(float(raw_df["close"].iloc[-1]), 2)
     current_date = pd.Timestamp(raw_df["date"].iloc[-1])
@@ -349,14 +352,25 @@ if _env in ("production", "prod"):
     if _hosts:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=_hosts)
 
-_cors = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=_cors if _cors != ["*"] else ["*"],
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
-)
+_raw_cors = os.getenv("CORS_ORIGINS", "").strip()
+if _raw_cors and _raw_cors != "*":
+    _cors_origins = [o.strip() for o in _raw_cors.split(",") if o.strip()]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    )
+elif _env not in ("production", "prod"):
+    # Local development only: never combine wildcard origins with credentials.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    )
 
 app.include_router(bootstrap_routes.router, prefix="/api")
 app.include_router(quotes_routes.router, prefix="/api")
@@ -383,7 +397,16 @@ def root() -> FileResponse:
 
 @app.get("/favicon.ico")
 def favicon() -> Response:
-    return Response(status_code=204)
+    svg = (
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>"
+        "<rect width='32' height='32' rx='8' fill='#111110'/>"
+        "<polygon points='7,16 25,8 25,24' fill='#FFFFFF' fill-opacity='0.18'/>"
+        "<line x1='7' y1='16' x2='25' y2='8' stroke='#FFFFFF' stroke-width='2' stroke-linecap='round'/>"
+        "<line x1='7' y1='16' x2='25' y2='24' stroke='#FFFFFF' stroke-width='2' stroke-linecap='round'/>"
+        "<circle cx='7' cy='16' r='2.6' fill='#FFFFFF'/>"
+        "</svg>"
+    )
+    return Response(content=svg, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.post("/api/predict", response_model=PredictionResponse)

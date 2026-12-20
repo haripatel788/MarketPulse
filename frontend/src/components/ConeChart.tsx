@@ -16,10 +16,10 @@ export function ConeChart({ lastClose, lows, highs, lows95, highs95, dates, move
 
   const W = 760;
   const H = 260;
-  const padL = 68;
-  const padR = 110;
+  const padL = 72;
+  const padR = 116;
   const padT = 18;
-  const padB = 30;
+  const padB = 32;
 
   const { lo, hi, yTicks } = useMemo(() => {
     const mn = Math.min(lastClose, ...lows95);
@@ -51,18 +51,27 @@ export function ConeChart({ lastClose, lows, highs, lows95, highs95, dates, move
   const lo80Line = [lastClose, ...lows].map((v, i) => `${i === 0 ? 'M' : 'L'}${px(i)},${py(v)}`).join(' ');
 
   const endLabels = [
-    { v: highs95[n - 1], label: `95% ${money(highs95[n - 1])}`, color: '#6b7280' },
-    { v: highs[n - 1], label: `80% ${money(highs[n - 1])}`, color: '#22d3ee' },
-    { v: lastClose, label: `Now ${money(lastClose)}`, color: '#f3f4f6' },
-    { v: lows[n - 1], label: `80% ${money(lows[n - 1])}`, color: '#22d3ee' },
-    { v: lows95[n - 1], label: `95% ${money(lows95[n - 1])}`, color: '#6b7280' },
+    { v: highs95[n - 1], label: `95% ${money(highs95[n - 1])}`, color: '#6e6d68' },
+    { v: highs[n - 1], label: `80% ${money(highs[n - 1])}`, color: '#1b4965' },
+    { v: lastClose, label: `Now ${money(lastClose)}`, color: '#111110' },
+    { v: lows[n - 1], label: `80% ${money(lows[n - 1])}`, color: '#1b4965' },
+    { v: lows95[n - 1], label: `95% ${money(lows95[n - 1])}`, color: '#6e6d68' },
   ];
-  let prevY = -Infinity;
-  const positionedLabels = endLabels.map((e) => {
-    const y = Math.max(py(e.v) + 3, prevY + 13);
-    prevY = y;
-    return { ...e, y };
-  });
+
+  // Push overlapping labels apart, then clamp inside chart vertical bounds
+  const minGap = 14;
+  const maxY = H - padB - 2;
+  const ys = endLabels.map((e) => py(e.v) + 3);
+  for (let i = 1; i < ys.length; i++) {
+    ys[i] = Math.max(ys[i], ys[i - 1] + minGap);
+  }
+  if (ys[ys.length - 1] > maxY) {
+    ys[ys.length - 1] = maxY;
+    for (let i = ys.length - 2; i >= 0; i--) {
+      ys[i] = Math.min(ys[i], ys[i + 1] - minGap);
+    }
+  }
+  const positionedLabels = endLabels.map((e, i) => ({ ...e, y: ys[i] }));
 
   function handleMove(e: React.MouseEvent<SVGSVGElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -78,91 +87,85 @@ export function ConeChart({ lastClose, lows, highs, lows95, highs95, dates, move
     : null;
 
   return (
-    <div style={{ position: 'relative' }}>
+    <div>
       <svg
+        className="cone-svg"
         viewBox={`0 0 ${W} ${H}`}
-        style={{ width: '100%', height: 'auto', display: 'block', cursor: 'crosshair' }}
+        role="img"
+        aria-label={`Calibrated ${n}-day volatility price cone from ${money(lastClose)}`}
         onMouseMove={handleMove}
         onMouseLeave={() => setHoverIdx(null)}
       >
-        <defs>
-          <linearGradient id="cone80Grad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.14" />
-            <stop offset="100%" stopColor="#34d399" stopOpacity="0.24" />
-          </linearGradient>
-          <linearGradient id="cone95Grad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.05" />
-            <stop offset="100%" stopColor="#22d3ee" stopOpacity="0.10" />
-          </linearGradient>
-        </defs>
+        <title>Calibrated {n}-day volatility price cone</title>
 
         {yTicks.map((v, k) => (
           <g key={k}>
-            <line x1={padL} x2={W - padR} y1={py(v)} y2={py(v)} stroke="rgba(255,255,255,0.06)" strokeWidth={1} />
-            <text x={padL - 10} y={py(v) + 3} textAnchor="end" style={{ fontFamily: 'var(--mono)', fontSize: 10, fill: '#6b7280' }}>
+            <line x1={padL} x2={W - padR} y1={py(v)} y2={py(v)} stroke="#e6e5e0" strokeWidth={1} />
+            <text
+              x={padL - 10}
+              y={py(v) + 4}
+              textAnchor="end"
+              fontFamily="IBM Plex Mono, monospace"
+              fontSize="11"
+              fill="#6e6d68"
+            >
               {money(v)}
             </text>
           </g>
         ))}
 
-        <polygon points={band95} fill="url(#cone95Grad)" />
-        <polygon points={band80} fill="url(#cone80Grad)" />
-        <path d={hi80Line} fill="none" stroke="rgba(34,211,238,0.55)" strokeWidth={1.2} />
-        <path d={lo80Line} fill="none" stroke="rgba(34,211,238,0.55)" strokeWidth={1.2} />
+        <polygon points={band95} fill="rgba(27,73,101,0.07)" />
+        <polygon points={band80} fill="rgba(27,73,101,0.16)" />
+        <path d={hi80Line} fill="none" stroke="rgba(27,73,101,0.6)" strokeWidth={1.25} />
+        <path d={lo80Line} fill="none" stroke="rgba(27,73,101,0.6)" strokeWidth={1.25} />
 
         <line
           x1={px(0)} x2={px(n)} y1={py(lastClose)} y2={py(lastClose)}
-          stroke="rgba(243,244,246,0.45)" strokeWidth={1.2} strokeDasharray="4 4"
+          stroke="#111110" strokeOpacity={0.45} strokeWidth={1.2} strokeDasharray="4 4"
         />
-        <circle cx={px(0)} cy={py(lastClose)} r={4} fill="#22d3ee" stroke="#08090c" strokeWidth={1.5} />
+        <circle cx={px(0)} cy={py(lastClose)} r={4} fill="#111110" stroke="#ffffff" strokeWidth={1.5} />
 
         {hoverIdx != null && (
           <g>
             <line
               x1={px(hoverIdx + 1)} x2={px(hoverIdx + 1)}
               y1={padT} y2={H - padB}
-              stroke="rgba(34,211,238,0.45)" strokeWidth={1} strokeDasharray="3 3"
+              stroke="#1b4965" strokeOpacity={0.45} strokeWidth={1} strokeDasharray="3 3"
             />
-            <circle cx={px(hoverIdx + 1)} cy={py(highs[hoverIdx])} r={3.5} fill="#22d3ee" />
-            <circle cx={px(hoverIdx + 1)} cy={py(lows[hoverIdx])} r={3.5} fill="#22d3ee" />
-            <circle cx={px(hoverIdx + 1)} cy={py(highs95[hoverIdx])} r={2.5} fill="#9ca3af" />
-            <circle cx={px(hoverIdx + 1)} cy={py(lows95[hoverIdx])} r={2.5} fill="#9ca3af" />
+            <circle cx={px(hoverIdx + 1)} cy={py(highs[hoverIdx])} r={3.5} fill="#1b4965" />
+            <circle cx={px(hoverIdx + 1)} cy={py(lows[hoverIdx])} r={3.5} fill="#1b4965" />
+            <circle cx={px(hoverIdx + 1)} cy={py(highs95[hoverIdx])} r={2.5} fill="#6e6d68" />
+            <circle cx={px(hoverIdx + 1)} cy={py(lows95[hoverIdx])} r={2.5} fill="#6e6d68" />
           </g>
         )}
 
         {positionedLabels.map((e, i) => (
-          <text key={i} x={px(n) + 10} y={e.y} style={{ fontFamily: 'var(--mono)', fontSize: 10, fill: e.color }}>
+          <text
+            key={i}
+            x={px(n) + 10}
+            y={e.y}
+            fontFamily="IBM Plex Mono, monospace"
+            fontSize="11"
+            fill={e.color}
+          >
             {e.label}
           </text>
         ))}
 
-        <text x={px(0)} y={H - 8} textAnchor="start" style={{ fontFamily: 'var(--mono)', fontSize: 10, fill: '#6b7280' }}>
+        <text x={px(0)} y={H - 8} textAnchor="start" fontFamily="IBM Plex Mono, monospace" fontSize="11" fill="#6e6d68">
           Last close
         </text>
-        <text x={px(n)} y={H - 8} textAnchor="end" style={{ fontFamily: 'var(--mono)', fontSize: 10, fill: '#6b7280' }}>
+        <text x={px(n)} y={H - 8} textAnchor="end" fontFamily="IBM Plex Mono, monospace" fontSize="11" fill="#6e6d68">
           {new Date(`${dates[n - 1]}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
         </text>
       </svg>
 
       {hoverIdx != null && (
-        <div
-          style={{
-            marginTop: 8,
-            padding: '8px 12px',
-            borderRadius: 6,
-            background: 'var(--surface-2)',
-            border: '1px solid var(--border-strong)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '16px',
-            fontFamily: 'var(--mono)',
-            fontSize: 11.5,
-          }}
-        >
-          <span style={{ color: 'var(--cyan)' }}>Day {hoverIdx + 1} · {activeDate}</span>
-          {moves[hoverIdx] != null && <span>1σ: ±{Number(moves[hoverIdx]).toFixed(2)}%</span>}
+        <div className="cone-tooltip" role="status">
+          <span style={{ color: 'var(--accent)', fontWeight: 500 }}>Day {hoverIdx + 1} · {activeDate}</span>
+          {moves[hoverIdx] != null && <span>1σ ±{Number(moves[hoverIdx]).toFixed(2)}%</span>}
           <span>80%: {money(lows[hoverIdx])} – {money(highs[hoverIdx])}</span>
-          <span style={{ color: 'var(--ink-2)' }}>95%: {money(lows95[hoverIdx])} – {money(highs95[hoverIdx])}</span>
+          <span className="muted">95%: {money(lows95[hoverIdx])} – {money(highs95[hoverIdx])}</span>
         </div>
       )}
     </div>
