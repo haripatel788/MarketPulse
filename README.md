@@ -2,6 +2,8 @@
 
 A FastAPI + browser app that forecasts how far a stock is likely to move, with calibrated price ranges.
 
+![MarketPulse Landing Page](docs/screenshot.jpg)
+
 Repository: [github.com/haripatel788/MarketPulse](https://github.com/haripatel788/MarketPulse)
 
 ## What it does
