@@ -4,6 +4,7 @@ import {
   Bookmark,
   Clock,
   Download,
+  GitCompare,
   Lock,
   LogIn,
   LogOut,
@@ -179,8 +180,10 @@ export function WorkspaceView({
   const [loadingSymbol, setLoadingSymbol] = useState('AAPL');
   const [forecastError, setForecastError] = useState('');
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
-  const [compareSymbol, setCompareSymbol] = useState('');
-  const [comparePrediction, setComparePrediction] = useState<PredictionResponse | null>(null);
+  const [compareSymbolA, setCompareSymbolA] = useState('AAPL');
+  const [compareSymbolB, setCompareSymbolB] = useState('MSFT');
+  const [comparePredA, setComparePredA] = useState<PredictionResponse | null>(null);
+  const [comparePredB, setComparePredB] = useState<PredictionResponse | null>(null);
   const [compareLoading, setCompareLoading] = useState(false);
   const [compareError, setCompareError] = useState('');
 
@@ -363,29 +366,48 @@ export function WorkspaceView({
     if (activeTab === 'history') void loadHistory();
   }, [activeTab, loadWatchlist, loadHistory]);
 
-  async function runCompare(overrideSym?: string) {
-    const sym = normalizeTickerInput(overrideSym ?? compareSymbol);
-    setCompareSymbol(sym);
+  async function runComparePair(overrideA?: string, overrideB?: string) {
+    const symA = normalizeTickerInput(overrideA ?? compareSymbolA);
+    const symB = normalizeTickerInput(overrideB ?? compareSymbolB);
+    setCompareSymbolA(symA);
+    setCompareSymbolB(symB);
     setCompareError('');
-    if (!sym) {
-      setCompareError('Enter a ticker symbol to compare.');
+    if (!symA || !symB) {
+      setCompareError('Enter two ticker symbols to compare.');
       return;
     }
     setCompareLoading(true);
     try {
-      const targetHorizon = prediction?.predicted_dates.length ?? horizon;
-      const res = await apiFetch('/api/predict', accessToken, onUnauthorized, {
-        method: 'POST',
-        body: JSON.stringify({ symbol: sym, horizon_days: targetHorizon }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data) throw new Error(formatApiError(data, res.status));
-      setComparePrediction(data as PredictionResponse);
+      const [resA, resB] = await Promise.all([
+        apiFetch('/api/predict', accessToken, onUnauthorized, {
+          method: 'POST',
+          body: JSON.stringify({ symbol: symA, horizon_days: horizon }),
+        }),
+        apiFetch('/api/predict', accessToken, onUnauthorized, {
+          method: 'POST',
+          body: JSON.stringify({ symbol: symB, horizon_days: horizon }),
+        }),
+      ]);
+      const [dataA, dataB] = await Promise.all([
+        resA.json().catch(() => null),
+        resB.json().catch(() => null),
+      ]);
+      if (!resA.ok || !dataA) throw new Error(sanitizeForecastError(formatApiError(dataA, resA.status), symA));
+      if (!resB.ok || !dataB) throw new Error(sanitizeForecastError(formatApiError(dataB, resB.status), symB));
+      setComparePredA(dataA as PredictionResponse);
+      setComparePredB(dataB as PredictionResponse);
     } catch (err) {
-      setCompareError(sanitizeForecastError((err as Error).message, sym));
+      setCompareError((err as Error).message);
     } finally {
       setCompareLoading(false);
     }
+  }
+
+  function openCompareFromForecast() {
+    const activeSym = normalizeTickerInput(prediction?.symbol || symbol || 'AAPL');
+    if (activeSym) setCompareSymbolA(activeSym);
+    if (prediction) setComparePredA(prediction);
+    onTabChange('compare');
   }
 
   async function runForecast(overrideSym?: string) {
@@ -722,6 +744,16 @@ export function WorkspaceView({
             <button
               type="button"
               role="tab"
+              aria-selected={activeTab === 'compare'}
+              className={`ws-tab${activeTab === 'compare' ? ' active' : ''}`}
+              onClick={() => onTabChange('compare')}
+            >
+              <GitCompare size={14} aria-hidden="true" />
+              Compare
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeTab === 'watchlist'}
               className={`ws-tab${activeTab === 'watchlist' ? ' active' : ''}`}
               onClick={() => onTabChange('watchlist')}
@@ -825,6 +857,14 @@ export function WorkspaceView({
                   >
                     {forecastState === 'loading' ? <span className="spinner" aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
                     {forecastState === 'loading' ? 'Running…' : 'Run forecast'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={openCompareFromForecast}
+                  >
+                    <GitCompare size={13} aria-hidden="true" />
+                    Compare
                   </button>
                 </div>
               </div>
@@ -936,111 +976,27 @@ export function WorkspaceView({
                     />
                   </div>
 
-                  <div className="card">
-                    <div className="card-head">
-                      <h3 className="card-title">Compare side by side</h3>
-                      <div className="watchlist-add-row">
-                        <label htmlFor="compareTickerInput" className="sr-only">Ticker to compare</label>
-                        <input
-                          id="compareTickerInput"
-                          className="input input-sm"
-                          type="text"
-                          maxLength={10}
-                          placeholder="MSFT"
-                          value={compareSymbol}
-                          disabled={compareLoading}
-                          onChange={(e) => setCompareSymbol(e.target.value.toUpperCase())}
-                          onBlur={() => setCompareSymbol(normalizeTickerInput(compareSymbol))}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') void runCompare();
-                          }}
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          disabled={compareLoading}
-                          onClick={() => void runCompare()}
-                        >
-                          {compareLoading ? <span className="spinner" aria-hidden="true" /> : null}
-                          {compareLoading ? 'Loading…' : 'Compare'}
-                        </button>
-                        {comparePrediction && (
-                          <button
-                            type="button"
-                            className="btn btn-quiet btn-sm"
-                            onClick={() => { setComparePrediction(null); setCompareSymbol(''); setCompareError(''); }}
-                          >
-                            Clear
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    {compareError && <div className="notice" role="alert">{compareError}</div>}
-                    {comparePrediction && (
-                      <div className="table-scroll">
-                        <table className="data-tbl">
-                          <thead>
-                            <tr>
-                              <th>Metric</th>
-                              <th className="num">{prediction.symbol}</th>
-                              <th className="num">{comparePrediction.symbol}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            <tr>
-                              <td className="muted">Last Close</td>
-                              <td className="num">{fmtMoney(prediction.last_close)}</td>
-                              <td className="num">{fmtMoney(comparePrediction.last_close)}</td>
-                            </tr>
-                            <tr>
-                              <td className="muted">1-Day Expected Move (1σ)</td>
-                              <td className="num" style={{ color: 'var(--accent)' }}>±{prediction.daily_vol_pct.toFixed(2)}%</td>
-                              <td className="num" style={{ color: 'var(--accent)' }}>±{comparePrediction.daily_vol_pct.toFixed(2)}%</td>
-                            </tr>
-                            <tr>
-                              <td className="muted">Volatility Regime (1Y)</td>
-                              <td className="num">
-                                {prediction.vol_regime ? `${prediction.vol_regime} (${Math.round(prediction.vol_percentile ?? 0)}th)` : '—'}
-                              </td>
-                              <td className="num">
-                                {comparePrediction.vol_regime ? `${comparePrediction.vol_regime} (${Math.round(comparePrediction.vol_percentile ?? 0)}th)` : '—'}
-                              </td>
-                            </tr>
-                            <tr>
-                              <td className="muted">80% Range · Day {prediction.predicted_dates.length}</td>
-                              <td className="num">
-                                {fmtMoney(prediction.predicted_price_low[prediction.predicted_dates.length - 1])} – {fmtMoney(prediction.predicted_price_high[prediction.predicted_dates.length - 1])}
-                              </td>
-                              <td className="num">
-                                {fmtMoney(comparePrediction.predicted_price_low[comparePrediction.predicted_dates.length - 1])} – {fmtMoney(comparePrediction.predicted_price_high[comparePrediction.predicted_dates.length - 1])}
-                              </td>
-                            </tr>
-                            <tr>
-                              <td className="muted">95% Range · Day {prediction.predicted_dates.length}</td>
-                              <td className="num">
-                                {fmtMoney(prediction.predicted_price_low_95[prediction.predicted_dates.length - 1])} – {fmtMoney(prediction.predicted_price_high_95[prediction.predicted_dates.length - 1])}
-                              </td>
-                              <td className="num">
-                                {fmtMoney(comparePrediction.predicted_price_low_95[comparePrediction.predicted_dates.length - 1])} – {fmtMoney(comparePrediction.predicted_price_high_95[comparePrediction.predicted_dates.length - 1])}
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-
                   <div className="card card-flush">
                     <div className="card-head" style={{ padding: '16px 20px', marginBottom: 0 }}>
                       <h3 className="card-title">{prediction.predicted_dates.length}-day schedule · {prediction.symbol}</h3>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => exportForecastCsv(prediction)}
-                      >
-                        <Download size={14} aria-hidden="true" />
-                        Export CSV
-                      </button>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={openCompareFromForecast}
+                        >
+                          <GitCompare size={14} aria-hidden="true" />
+                          Compare {prediction.symbol}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => exportForecastCsv(prediction)}
+                        >
+                          <Download size={14} aria-hidden="true" />
+                          Export CSV
+                        </button>
+                      </div>
                     </div>
                     <div className="table-scroll">
                       <table className="data-tbl">
@@ -1075,6 +1031,184 @@ export function WorkspaceView({
                           })}
                         </tbody>
                       </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'compare' && (
+            <div className="ws-panel-wrap">
+              <div className="ws-panel-header">
+                <div>
+                  <h2 className="ws-panel-title">Compare Tickers</h2>
+                  <p className="ws-panel-sub">Compare volatility regimes and calibrated price ranges side by side.</p>
+                </div>
+              </div>
+
+              <div className="dock">
+                <div className="watchlist-add-row">
+                  <label htmlFor="cmpA" className="sr-only">First ticker</label>
+                  <input
+                    id="cmpA"
+                    className="input input-sm"
+                    type="text"
+                    maxLength={10}
+                    placeholder="AAPL"
+                    value={compareSymbolA}
+                    disabled={compareLoading}
+                    onChange={(e) => setCompareSymbolA(e.target.value.toUpperCase())}
+                    onKeyDown={(e) => { if (e.key === 'Enter') void runComparePair(); }}
+                  />
+                  <span className="muted" style={{ fontSize: 13 }}>vs</span>
+                  <label htmlFor="cmpB" className="sr-only">Second ticker</label>
+                  <input
+                    id="cmpB"
+                    className="input input-sm"
+                    type="text"
+                    maxLength={10}
+                    placeholder="MSFT"
+                    value={compareSymbolB}
+                    disabled={compareLoading}
+                    onChange={(e) => setCompareSymbolB(e.target.value.toUpperCase())}
+                    onKeyDown={(e) => { if (e.key === 'Enter') void runComparePair(); }}
+                  />
+                </div>
+
+                <div className="dock-horizon">
+                  <label htmlFor="compareHorizon" className="dock-horizon-label">
+                    Horizon: <strong>{horizon}d</strong> / {maxHorizon}d ({tierLabel})
+                  </label>
+                  <input
+                    id="compareHorizon"
+                    type="range"
+                    min={1}
+                    max={maxHorizon}
+                    value={horizon}
+                    disabled={compareLoading}
+                    onChange={(e) => setHorizon(parseInt(e.target.value, 10))}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={compareLoading}
+                    onClick={() => void runComparePair()}
+                  >
+                    {compareLoading ? <span className="spinner" aria-hidden="true" /> : <GitCompare size={13} aria-hidden="true" />}
+                    {compareLoading ? 'Comparing…' : 'Compare'}
+                  </button>
+                </div>
+              </div>
+
+              {compareError && <div className="notice" role="alert">{compareError}</div>}
+
+              {!comparePredA || !comparePredB ? (
+                <div className="state-box">
+                  <h3>Side-by-side volatility comparison</h3>
+                  <p>Enter two tickers above and click Compare to view their HAR volatility cones and calibrated ranges together.</p>
+                  <div className="state-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => void runComparePair('AAPL', 'MSFT')}
+                    >
+                      AAPL vs MSFT
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => void runComparePair('SPY', 'QQQ')}
+                    >
+                      SPY vs QQQ
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                  <div className="card card-flush">
+                    <div className="table-scroll">
+                      <table className="data-tbl">
+                        <thead>
+                          <tr>
+                            <th>Metric</th>
+                            <th className="num">{comparePredA.symbol}</th>
+                            <th className="num">{comparePredB.symbol}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td className="muted">Last Close</td>
+                            <td className="num">{fmtMoney(comparePredA.last_close)}</td>
+                            <td className="num">{fmtMoney(comparePredB.last_close)}</td>
+                          </tr>
+                          <tr>
+                            <td className="muted">1-Day Expected Move (1σ)</td>
+                            <td className="num" style={{ color: 'var(--accent)' }}>±{comparePredA.daily_vol_pct.toFixed(2)}%</td>
+                            <td className="num" style={{ color: 'var(--accent)' }}>±{comparePredB.daily_vol_pct.toFixed(2)}%</td>
+                          </tr>
+                          <tr>
+                            <td className="muted">Volatility Regime (1Y)</td>
+                            <td className="num">
+                              {comparePredA.vol_regime ? `${comparePredA.vol_regime} (${Math.round(comparePredA.vol_percentile ?? 0)}th)` : '—'}
+                            </td>
+                            <td className="num">
+                              {comparePredB.vol_regime ? `${comparePredB.vol_regime} (${Math.round(comparePredB.vol_percentile ?? 0)}th)` : '—'}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="muted">80% Range · Day {comparePredA.predicted_dates.length}</td>
+                            <td className="num">
+                              {fmtMoney(comparePredA.predicted_price_low[comparePredA.predicted_dates.length - 1])} – {fmtMoney(comparePredA.predicted_price_high[comparePredA.predicted_dates.length - 1])}
+                            </td>
+                            <td className="num">
+                              {fmtMoney(comparePredB.predicted_price_low[comparePredB.predicted_dates.length - 1])} – {fmtMoney(comparePredB.predicted_price_high[comparePredB.predicted_dates.length - 1])}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="muted">95% Range · Day {comparePredA.predicted_dates.length}</td>
+                            <td className="num">
+                              {fmtMoney(comparePredA.predicted_price_low_95[comparePredA.predicted_dates.length - 1])} – {fmtMoney(comparePredA.predicted_price_high_95[comparePredA.predicted_dates.length - 1])}
+                            </td>
+                            <td className="num">
+                              {fmtMoney(comparePredB.predicted_price_low_95[comparePredB.predicted_dates.length - 1])} – {fmtMoney(comparePredB.predicted_price_high_95[comparePredB.predicted_dates.length - 1])}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div className="compare-grid">
+                    <div className="card">
+                      <div className="card-head">
+                        <h3 className="card-title">{comparePredA.symbol} · {comparePredA.predicted_dates.length}d cone</h3>
+                        <span className="badge badge-accent">±{comparePredA.daily_vol_pct.toFixed(2)}% / day</span>
+                      </div>
+                      <ConeChart
+                        lastClose={comparePredA.last_close}
+                        lows={comparePredA.predicted_price_low}
+                        highs={comparePredA.predicted_price_high}
+                        lows95={comparePredA.predicted_price_low_95}
+                        highs95={comparePredA.predicted_price_high_95}
+                        dates={comparePredA.predicted_dates}
+                        moves={comparePredA.expected_move_pct}
+                      />
+                    </div>
+                    <div className="card">
+                      <div className="card-head">
+                        <h3 className="card-title">{comparePredB.symbol} · {comparePredB.predicted_dates.length}d cone</h3>
+                        <span className="badge badge-accent">±{comparePredB.daily_vol_pct.toFixed(2)}% / day</span>
+                      </div>
+                      <ConeChart
+                        lastClose={comparePredB.last_close}
+                        lows={comparePredB.predicted_price_low}
+                        highs={comparePredB.predicted_price_high}
+                        lows95={comparePredB.predicted_price_low_95}
+                        highs95={comparePredB.predicted_price_high_95}
+                        dates={comparePredB.predicted_dates}
+                        moves={comparePredB.expected_move_pct}
+                      />
                     </div>
                   </div>
                 </div>

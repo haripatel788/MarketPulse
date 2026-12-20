@@ -1494,6 +1494,18 @@ code {
 
 /* ── Assistant Drawer ─────────────────────────────────── */
 /* ── Floating Assistant Bubble ────────────────────────── */
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 960px) {
+  .compare-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .chat-fab-wrap {
   position: fixed;
   right: 24px;
