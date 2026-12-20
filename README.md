@@ -31,6 +31,15 @@ npm run dev     # Vite dev server with /api proxy to :8000
 npm run build   # Type-check and rebuild frontend/dist served by FastAPI
 ```
 
+### Run with Docker
+
+```bash
+cp .env.example .env  # optional; leave blank to run guest-mode volatility forecasts
+docker compose up --build
+```
+
+Open `http://localhost:8000`.
+
 ## API
 
 `POST /api/predict`

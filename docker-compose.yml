@@ -1,0 +1,11 @@
+services:
+  marketpulse:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - ENVIRONMENT=development
+    restart: unless-stopped
